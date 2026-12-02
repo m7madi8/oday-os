@@ -9,27 +9,27 @@ import {
 describe('mobile office local login gate', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete process.env.EXPO_PUBLIC_APP_ENV;
+    delete process.env.EXPO_PUBLIC_ODAY_LOCAL_LOGIN;
   });
 
-  it('blocks oday/oday when __DEV__ is false (production)', () => {
+  it('blocks demo login when __DEV__ is false', () => {
     vi.stubGlobal('__DEV__', false);
-    process.env.EXPO_PUBLIC_APP_ENV = 'production';
+    process.env.EXPO_PUBLIC_ODAY_LOCAL_LOGIN = 'true';
     expect(isLocalOfficeLoginEnabled()).toBe(false);
     expect(isOfficeLogin('oday', 'oday')).toBe(false);
     expect(tryLocalOfficeSession('oday', 'oday')).toBe(null);
   });
 
-  it('blocks oday/oday when EXPO_PUBLIC_APP_ENV is production even in __DEV__', () => {
+  it('blocks oday/oday when local login flag is off', () => {
     vi.stubGlobal('__DEV__', true);
-    process.env.EXPO_PUBLIC_APP_ENV = 'production';
+    delete process.env.EXPO_PUBLIC_ODAY_LOCAL_LOGIN;
     expect(isLocalOfficeLoginEnabled()).toBe(false);
     expect(isOfficeLogin('oday', 'oday')).toBe(false);
   });
 
-  it('allows oday/oday in development when __DEV__ and not production env', () => {
+  it('allows oday/oday only when EXPO_PUBLIC_ODAY_LOCAL_LOGIN is true', () => {
     vi.stubGlobal('__DEV__', true);
-    process.env.EXPO_PUBLIC_APP_ENV = 'development';
+    process.env.EXPO_PUBLIC_ODAY_LOCAL_LOGIN = 'true';
     expect(isLocalOfficeLoginEnabled()).toBe(true);
     expect(isOfficeLogin('oday', 'oday')).toBe(true);
     expect(tryLocalOfficeSession('oday', 'oday')?.token).toBe('local:oday');

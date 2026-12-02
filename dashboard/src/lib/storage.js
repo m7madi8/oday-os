@@ -1,11 +1,13 @@
 import { api } from './api/client';
 import { getToken, isLocalToken } from './auth/session';
+import { loadSession } from './auth/session';
 
 const META_PREFIX = '__oday_meta:';
 const memory = new Map();
 const listeners = new Set();
 let status = 'syncing';
 let hydrating = null;
+let activeCompanyId = '';
 
 function canUseLocalStorage() {
   try {
@@ -35,8 +37,20 @@ export function onSyncStatus(listener) {
   return () => listeners.delete(listener);
 }
 
+async function resolveCompanyId() {
+  if (activeCompanyId) return activeCompanyId;
+  const session = await loadSession();
+  activeCompanyId = String(session?.company?.id || '');
+  return activeCompanyId;
+}
+
+function namespacedKey(key) {
+  const companyId = activeCompanyId || '0';
+  return `${companyId}::${key}`;
+}
+
 function metaKey(key) {
-  return `${META_PREFIX}${key}`;
+  return `${META_PREFIX}${namespacedKey(key)}`;
 }
 
 function readMeta(key) {
@@ -49,21 +63,41 @@ function readMeta(key) {
 }
 
 function writeLocal(key, value, updatedAt, dirty) {
+  const storageKey = namespacedKey(key);
   if (persistent) {
-    window.localStorage.setItem(key, value);
+    window.localStorage.setItem(storageKey, value);
     window.localStorage.setItem(metaKey(key), JSON.stringify({ updated_at: updatedAt, dirty }));
     return;
   }
-  memory.set(key, value);
+  memory.set(storageKey, value);
 }
 
 function readLocal(key) {
-  if (persistent) return window.localStorage.getItem(key);
-  return memory.has(key) ? memory.get(key) : null;
+  const storageKey = namespacedKey(key);
+  if (persistent) return window.localStorage.getItem(storageKey);
+  return memory.has(storageKey) ? memory.get(storageKey) : null;
+}
+
+export function clearDashboardCache() {
+  activeCompanyId = '';
+  if (!persistent) {
+    memory.clear();
+    return;
+  }
+  const purge = [];
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const k = window.localStorage.key(i);
+    if (!k) continue;
+    if (k.startsWith(META_PREFIX) || k.includes('::')) {
+      purge.push(k);
+    }
+  }
+  purge.forEach((k) => window.localStorage.removeItem(k));
 }
 
 async function flushDirty() {
   if (!persistent) return;
+  await resolveCompanyId();
   const keys = [];
   for (let i = 0; i < window.localStorage.length; i += 1) {
     const storageKey = window.localStorage.key(i);
@@ -71,15 +105,26 @@ async function flushDirty() {
       keys.push(storageKey.slice(META_PREFIX.length));
     }
   }
-  await Promise.all(keys.map(async (key) => {
+  await Promise.all(keys.map(async (scoped) => {
+    const sep = scoped.indexOf('::');
+    if (sep < 1) return;
+    const companyId = scoped.slice(0, sep);
+    const key = scoped.slice(sep + 2);
+    if (companyId !== activeCompanyId) return;
     const meta = readMeta(key);
     const value = readLocal(key);
     if (!meta.dirty || value == null) return;
-    await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
-      method: 'PUT',
-      body: { value, updated_at: meta.updated_at || Date.now() },
-    });
-    writeLocal(key, value, meta.updated_at || Date.now(), false);
+    try {
+      await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        body: { value, updated_at: meta.updated_at || Date.now() },
+      });
+      writeLocal(key, value, meta.updated_at || Date.now(), false);
+    } catch (err) {
+      if (err?.status === 409 && err?.payload?.server_updated_at) {
+        writeLocal(key, value, Number(err.payload.server_updated_at), true);
+      }
+    }
   }));
 }
 
@@ -92,6 +137,7 @@ export async function syncFromServer() {
     emit('offline');
     return undefined;
   }
+  await resolveCompanyId();
   if (hydrating) return hydrating;
   hydrating = (async () => {
     try {
@@ -118,11 +164,13 @@ export async function syncFromServer() {
 }
 
 export async function getItem(key) {
+  await resolveCompanyId();
   await syncFromServer();
   return { value: readLocal(key) };
 }
 
 export async function setItem(key, value) {
+  await resolveCompanyId();
   const updatedAt = Date.now();
   writeLocal(key, value, updatedAt, true);
   if (await usesLocalSession()) {
@@ -137,7 +185,11 @@ export async function setItem(key, value) {
     });
     writeLocal(key, value, updatedAt, false);
     emit('synced');
-  } catch {
+  } catch (err) {
+    if (err?.status === 409) {
+      emit('synced');
+      throw new Error('تعارض في الحفظ — حدّث الصفحة ثم أعد المحاولة.');
+    }
     emit('offline');
     throw new Error('تعذر حفظ البيانات على الخادم');
   }

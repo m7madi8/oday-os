@@ -14,6 +14,8 @@ use Illuminate\Http\Request;
 
 class MobileOfficeSettingsController extends Controller
 {
+    private const ITEM_KEY = 'office-settings';
+
     public function show(OdayDashboardStore $store): JsonResponse
     {
         $row = $this->rowForActingCompany($store);
@@ -37,8 +39,22 @@ class MobileOfficeSettingsController extends Controller
             return response()->json(['message' => 'تعذر حفظ الإعدادات'], 422);
         }
 
+        $companyId = (int) auth()->user()->companyId();
         $updatedAt = (int) $request->input('updated_at', (int) round(microtime(true) * 1000));
-        $row = $store->put($this->scopedKey(), $value, $updatedAt);
+
+        $existing = $store->getForCompany($companyId, self::ITEM_KEY);
+        if ($existing && $updatedAt < (int) $existing['updated_at']) {
+            return response()->json([
+                'message' => 'conflict',
+                'server_updated_at' => (int) $existing['updated_at'],
+            ], 409);
+        }
+
+        $row = $store->putForCompany($companyId, self::ITEM_KEY, $value, $updatedAt);
+        if (! $row) {
+            return response()->json(['message' => 'conflict'], 409);
+        }
+
         $decoded = json_decode($row['value'] ?? '', true);
 
         return response()->json([
@@ -48,34 +64,33 @@ class MobileOfficeSettingsController extends Controller
     }
 
     /**
-     * The historical `office-settings` entry has no company owner.
+     * The historical `office-settings` JSON entry has no company owner.
      * It is copied only when this installation has exactly one company.
-     * Otherwise it is left untouched and is not returned.
      *
      * @return array<string, mixed>
      */
     private function rowForActingCompany(OdayDashboardStore $store): array
     {
-        $items = $store->all();
-        $key = $this->scopedKey();
-        if (isset($items[$key]) && is_array($items[$key])) {
-            return $items[$key];
+        $companyId = (int) auth()->user()->companyId();
+        $row = $store->getForCompany($companyId, self::ITEM_KEY);
+        if ($row) {
+            return $row;
         }
 
-        $legacy = $items['office-settings'] ?? null;
-        if (! is_array($legacy) || ! $this->legacyBelongsToTheOnlyCompany()) {
+        if (! $this->legacyBelongsToTheOnlyCompany()) {
+            return [];
+        }
+
+        $legacy = $store->all()['office-settings'] ?? null;
+        if (! is_array($legacy)) {
             return [];
         }
 
         $value = is_string($legacy['value'] ?? null) ? $legacy['value'] : '';
         $updatedAt = (int) ($legacy['updated_at'] ?? 0);
+        $saved = $store->putForCompany($companyId, self::ITEM_KEY, $value, $updatedAt);
 
-        return $store->put($key, $value, $updatedAt);
-    }
-
-    private function scopedKey(): string
-    {
-        return 'office-settings:'.(int) auth()->user()->companyId();
+        return $saved ?? [];
     }
 
     private function legacyBelongsToTheOnlyCompany(): bool

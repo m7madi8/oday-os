@@ -1,4 +1,4 @@
-import { getApiRoot } from '../env';
+import { apiConfigurationError, getApiRoot } from '../env';
 import { getToken, clearSession } from '../auth/session';
 import { getDesktop, isDesktop } from '../desktop';
 
@@ -125,6 +125,10 @@ export async function api(path, options = {}) {
   if (token) headers['X-API-TOKEN'] = token;
 
   const root = getApiRoot();
+  if (!root) {
+    emitOnline(false);
+    throw new ApiError(apiConfigurationError(), 0);
+  }
   let response;
   try {
     response = await fetch(`${root}${path}${qs(options.query)}`, {
@@ -171,6 +175,10 @@ export async function apiBlob(path, options = {}) {
   if (token) headers['X-API-TOKEN'] = token;
 
   const root = getApiRoot();
+  if (!root) {
+    emitOnline(false);
+    throw new ApiError(apiConfigurationError(), 0);
+  }
   let response;
   try {
     response = await fetch(`${root}${path}${qs(options.query)}`, {

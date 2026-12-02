@@ -11,6 +11,7 @@ use App\Http\Controllers\Oday\MobileAuthController;
 use App\Http\Controllers\Oday\MobileChequeController;
 use App\Http\Controllers\Oday\MobileDocumentController;
 use App\Http\Controllers\Oday\MobileOfficeSettingsController;
+use App\Http\Controllers\Oday\MobileMarketRatesController;
 use App\Http\Controllers\Oday\MobileOverviewController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +55,9 @@ Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:api', 'token_auth
     Route::post('logout', [MobileAuthController::class, 'logout']);
     Route::get('session', [MobileAuthController::class, 'session']);
     Route::get('overview', [MobileOverviewController::class, 'show']);
+    Route::get('market-rates', [MobileMarketRatesController::class, 'show']);
+    Route::post('market-rates/refresh', [MobileMarketRatesController::class, 'refresh'])
+        ->middleware('throttle:6,1');
     Route::get('office-settings', [MobileOfficeSettingsController::class, 'show']);
     Route::put('office-settings', [MobileOfficeSettingsController::class, 'update']);
     Route::post('ai/chat', [MobileAiController::class, 'chat']);

@@ -33,25 +33,26 @@ function useDebounced(value, delay = 280) {
   return debounced;
 }
 
-function usePhoneChrome(desktop) {
-  const [phone, setPhone] = useState(() => {
+/** Compact chrome (hamburger + overlay sidebar) for phones and tablets. */
+function useCompactChrome(desktop) {
+  const [compact, setCompact] = useState(() => {
     if (desktop || typeof window === 'undefined') return false;
-    return window.innerWidth < 768;
+    return window.innerWidth < 1024;
   });
 
   useEffect(() => {
     if (desktop) {
-      setPhone(false);
+      setCompact(false);
       return undefined;
     }
-    const media = window.matchMedia('(max-width: 767px)');
-    const sync = () => setPhone(media.matches);
+    const media = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setCompact(media.matches);
     sync();
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, [desktop]);
 
-  return phone;
+  return compact;
 }
 
 function alertHref(alert) {
@@ -74,7 +75,7 @@ export function TopBar({
   navGroups = [],
 }) {
   const { logout } = useAuth();
-  const phone = usePhoneChrome(desktop);
+  const compact = useCompactChrome(desktop);
   const meta = pageMeta[page] || { title: page };
 
   const [yearOpen, setYearOpen] = useState(false);
@@ -147,7 +148,7 @@ export function TopBar({
     }
     function onKeyDown(event) {
       if (event.key === 'Escape') closeMenus();
-      if (phone) return;
+      if (compact) return;
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -166,9 +167,9 @@ export function TopBar({
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [phone]);
+  }, [compact]);
 
-  if (phone) {
+  if (compact) {
     return (
       <PhoneTopBar
         meta={meta}

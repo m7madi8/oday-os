@@ -178,7 +178,7 @@ export default function App() {
       }
     }
     function onResize() {
-      if (window.innerWidth >= 768) setMenuOpen(false);
+      if (window.innerWidth >= 1024) setMenuOpen(false);
     }
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);
@@ -327,6 +327,7 @@ export default function App() {
                 <ProjectDetail
                   projectId={projectDetailId}
                   hidden={hidden}
+                  projectServices={office.projectTypes}
                   onBack={() => setProjectDetailId(null)}
                 />
               ) : page === 'projects' ? (

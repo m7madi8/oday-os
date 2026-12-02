@@ -8,6 +8,7 @@ import { mobileTabItems, navGroupForPage } from '../lib/navigation';
 export { TopBar } from './TopBar';
 
 const ICON_STROKE = 1.65;
+const SIDEBAR_LOGO_WIDTH = 118;
 
 function sectionLabelStyle(active = false) {
   return {
@@ -27,7 +28,6 @@ function CollapsibleNavSection({
   active,
   onNavigate,
   sectionActive,
-  full = false,
 }) {
   const count = group.items.length;
   const panelOpen = isExpanded || isClosing;
@@ -57,9 +57,7 @@ function CollapsibleNavSection({
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className={`no-drag w-full flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-10 ${
-          full ? 'flex' : 'flex md:hidden lg:flex'
-        }`}
+        className="no-drag w-full flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-10"
         style={sectionLabelStyle(sectionActive)}
       >
         <span>{group.title}</span>
@@ -73,7 +71,7 @@ function CollapsibleNavSection({
 
       {panelOpen ? (
         <div
-          className={`nav-collapse ${full ? 'block' : 'block md:hidden lg:block'} ${animateIn ? 'is-open' : ''} ${isClosing ? 'is-closing' : ''}`}
+          className={`nav-collapse block ${animateIn ? 'is-open' : ''} ${isClosing ? 'is-closing' : ''}`}
           style={{ '--nav-count': count }}
         >
           <div className="nav-collapse-inner">
@@ -89,7 +87,6 @@ function CollapsibleNavSection({
                     isActive={active === item.id}
                     onNavigate={onNavigate}
                     nested
-                    full={full}
                   />
                 </div>
               ))}
@@ -97,27 +94,12 @@ function CollapsibleNavSection({
           </div>
         </div>
       ) : null}
-
-      {full ? null : (
-        <div className="hidden md:flex lg:hidden flex-col gap-0.5">
-          {group.items.map((item) => (
-            <NavItem
-              key={item.id}
-              item={item}
-              isActive={active === item.id}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-      )}
     </>
   );
 }
 
-function NavItem({ item, isActive, onNavigate, nested = false, full = false }) {
+function NavItem({ item, isActive, onNavigate, nested = false }) {
   const Icon = item.icon;
-  const labelClass = full ? 'inline' : 'inline md:hidden lg:inline';
-  const iconClass = full ? 'shrink-0' : 'shrink-0 mx-0 md:mx-auto lg:mx-0';
 
   return (
     <button
@@ -134,9 +116,9 @@ function NavItem({ item, isActive, onNavigate, nested = false, full = false }) {
       }}
     >
       <span className="app-nav-item__icon" aria-hidden="true">
-        <Icon size={18} strokeWidth={ICON_STROKE} className={iconClass} />
+        <Icon size={18} strokeWidth={ICON_STROKE} className="shrink-0" />
       </span>
-      <span className={`${labelClass} text-base`}>{item.label}</span>
+      <span className="inline text-base">{item.label}</span>
     </button>
   );
 }
@@ -192,14 +174,10 @@ export function Sidebar({
               active={active}
               onNavigate={handleNavigate}
               sectionActive={sectionActive}
-              full={desktop}
             />
           ) : (
             <>
-              <div
-                className={desktop ? 'block px-2.5 mb-1' : 'block md:hidden lg:block px-2.5 mb-1'}
-                style={sectionLabelStyle(sectionActive)}
-              >
+              <div className="block px-2.5 mb-1" style={sectionLabelStyle(sectionActive)}>
                 {group.title}
               </div>
               <div className="space-y-0.5">
@@ -209,7 +187,6 @@ export function Sidebar({
                     item={item}
                     isActive={active === item.id}
                     onNavigate={handleNavigate}
-                    full={desktop}
                   />
                 ))}
               </div>
@@ -248,7 +225,7 @@ export function Sidebar({
     <>
       {desktop ? null : (
         <div
-          className={`print-hide fixed inset-0 z-40 md:hidden ${menuOpen ? 'block' : 'hidden'}`}
+          className={`print-hide app-sidebar-backdrop fixed inset-0 z-40 ${menuOpen ? 'is-visible' : ''}`}
           style={{ background: 'color-mix(in srgb, var(--c-ink) 45%, transparent)' }}
           onClick={onCloseMenu}
           aria-hidden="true"
@@ -271,33 +248,26 @@ export function Sidebar({
           if (desktop || touchStartX.current == null) return;
           const dx = event.changedTouches[0].clientX - touchStartX.current;
           touchStartX.current = null;
-          if (dx < -48) onCloseMenu?.();
+          const rtl = document.documentElement.dir === 'rtl';
+          // Drawer sits on the inline-start edge: swipe away from it to close.
+          if (rtl ? dx > 48 : dx < -48) onCloseMenu?.();
         }}
       >
-        <div className={`flex flex-col items-start px-5 pt-4 pb-3 shrink-0 ${desktop ? '' : 'md:items-center lg:items-start md:px-2.5 lg:px-5'}`}>
-          <div className={`flex w-full items-center justify-between ${desktop ? '' : 'md:justify-center lg:justify-between'}`}>
-            <div aria-label={BRAND.product}>
-              {desktop ? null : (
-                <BrandLogo
-                  variant="mark"
-                  onDark
-                  decorative
-                  className="hidden md:block lg:hidden shrink-0"
-                  style={{ width: 28, height: 'auto' }}
-                />
-              )}
+        <div className="flex flex-col items-start px-5 pt-4 pb-3 shrink-0">
+          <div className="flex w-full items-center justify-between gap-3">
+            <div aria-label={BRAND.product} className="min-w-0">
               <BrandLogo
                 variant="lockup"
                 onDark
                 decorative
-                className={desktop ? 'block shrink-0' : 'block md:hidden lg:block shrink-0'}
-                style={{ width: 78, height: 'auto' }}
+                className="block shrink-0 os-sidebar-brand-logo"
+                style={{ width: SIDEBAR_LOGO_WIDTH, height: 'auto' }}
               />
             </div>
             {desktop ? null : (
               <button
                 type="button"
-                className="no-drag md:hidden flex items-center justify-center min-h-11 min-w-11 shrink-0"
+                className="no-drag app-sidebar-close flex items-center justify-center min-h-11 min-w-11 shrink-0"
                 style={{ color: C.sidebarTitle, borderRadius: RADIUS.md }}
                 onClick={onCloseMenu}
                 aria-label="إغلاق القائمة"
@@ -306,7 +276,7 @@ export function Sidebar({
               </button>
             )}
           </div>
-          <div className={desktop ? 'block leading-tight mt-2' : 'block md:hidden lg:block leading-tight mt-2'}>
+          <div className="block leading-tight mt-2.5">
             <div
               className="text-base tracking-[0.08em]"
               style={{ color: C.sidebarTitle, fontFamily: FONT_SERIF, fontWeight: 600 }}
@@ -315,15 +285,12 @@ export function Sidebar({
               {BRAND.product}
             </div>
           </div>
-          <div
-            className={desktop ? 'w-full mt-3 block' : 'w-full mt-3 block md:hidden lg:block'}
-            style={{ height: 1, background: C.sidebarLine }}
-          />
+          <div className="w-full mt-3 block" style={{ height: 1, background: C.sidebarLine }} />
         </div>
 
         <div className="flex flex-col flex-1 min-h-0">
           <nav
-            className={`app-sidebar-scroll no-drag flex-1 min-h-0 px-3 pt-1 pb-2 space-y-2 overflow-y-auto overflow-x-hidden ${desktop ? '' : 'md:px-1.5 lg:px-3'}`}
+            className="app-sidebar-scroll no-drag flex-1 min-h-0 px-3 pt-1 pb-2 space-y-2 overflow-y-auto overflow-x-hidden"
             aria-label="القائمة الرئيسية"
           >
             {renderNavSections(mainNavGroups)}
@@ -331,7 +298,7 @@ export function Sidebar({
 
           {bottomNavGroups.length ? (
             <div
-              className={`app-sidebar-bottom no-drag shrink-0 px-3 pt-2 pb-2 space-y-2 ${desktop ? '' : 'md:px-1.5 lg:px-3'}`}
+              className="app-sidebar-bottom no-drag shrink-0 px-3 pt-2 pb-2 space-y-2"
               style={{ borderTop: `1px solid ${C.sidebarLine}` }}
               aria-label="أقسام إضافية"
             >
@@ -340,10 +307,7 @@ export function Sidebar({
           ) : null}
         </div>
 
-        <div
-          className={desktop ? 'px-5 py-4 block shrink-0' : 'px-5 py-4 block md:hidden lg:block shrink-0'}
-          style={{ borderTop: `1px solid ${C.sidebarLine}` }}
-        >
+        <div className="px-5 py-4 block shrink-0" style={{ borderTop: `1px solid ${C.sidebarLine}` }}>
           <div
             className="leading-snug"
             style={{ color: C.sidebarTitle, fontSize: '1.0625rem', fontWeight: 500 }}

@@ -175,6 +175,7 @@ class Kernel extends ConsoleKernel
         }
 
         $schedule->command('oday:backup-run-scheduled')->everyFifteenMinutes()->withoutOverlapping()->name('oday-backup-schedule');
+        $schedule->command('oday:market-rates-refresh')->hourly()->withoutOverlapping()->name('oday-market-fx');
     }
 
     /**

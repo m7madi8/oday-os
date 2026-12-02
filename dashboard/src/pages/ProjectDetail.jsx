@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowRight, Download, FileText, Plus } from 'lucide-react';
-import { getProject, listProjects } from '../lib/api/projects';
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Download, FileText, Pencil, Plus } from 'lucide-react';
+import { getProject, listProjects, updateProject } from '../lib/api/projects';
 import { downloadDocument, listDocuments, updateDocumentMeta, uploadProjectDocument } from '../lib/api/documents';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, RADIUS, money } from '../theme';
@@ -10,7 +10,12 @@ import { buildClientMap, buildProjectMap, formatDocDate, resolveDocumentMeta } f
 import { listClients } from '../lib/api/clients';
 import { DocumentUploadSheet } from '../components/documents/DocumentUploadSheet';
 import { GhostButton, LoadingBlock, PrimaryButton } from '../components/ui/Actions';
+import { Sheet } from '../components/ui/Sheet';
+import { TextInput } from '../components/settings/Fields';
 import { showToast } from '../lib/toast';
+import { projectServiceNames } from '../lib/officeSettings';
+import { PROJECT_STATUS_OPTIONS } from '../lib/projects/projectFilters';
+import { projectStatusStorageValue, resolveProjectStatus } from '../lib/projects/projectMeta';
 import { openOrSaveBlob } from '../lib/files';
 import { canUser } from '../lib/permissions';
 import { useAuth } from '../lib/auth/AuthProvider';
@@ -26,9 +31,25 @@ async function uploadWithCategory({ projectId, file, category }) {
   }
 }
 
-export function ProjectDetail({ projectId, hidden, onBack }) {
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function ProjectDetail({ projectId, hidden, projectServices = [], onBack }) {
   const { session } = useAuth();
+  const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editType, setEditType] = useState('');
+  const [editStatus, setEditStatus] = useState('active');
   const project = useQuery({
     queryKey: keys.project(projectId),
     queryFn: () => getProject(projectId),
@@ -53,7 +74,40 @@ export function ProjectDetail({ projectId, hidden, onBack }) {
     return [...list].sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
   }, [docs.data, data?.documents]);
 
+  const configuredServiceNames = useMemo(
+    () => projectServiceNames(projectServices),
+    [projectServices],
+  );
+
   const canUpload = canUser(session?.user, 'create_client') || canUser(session?.user, 'edit_client');
+  const canEdit = canUser(session?.user, 'edit_project');
+
+  useEffect(() => {
+    if (!data || !editOpen) return;
+    setEditName(data.name || '');
+    setEditAmount(String(data.budgeted_amount ?? ''));
+    setEditDue(String(data.due_date || '').slice(0, 10));
+    const type = String(data.custom_value1 || '').trim();
+    setEditType(type || configuredServiceNames[0] || '');
+    setEditStatus(resolveProjectStatus(data));
+  }, [data, editOpen, configuredServiceNames]);
+
+  const editMutation = useMutation({
+    mutationFn: () => updateProject(projectId, {
+      name: editName.trim(),
+      budgeted_amount: Number(editAmount) || 0,
+      due_date: editDue || undefined,
+      custom_value1: editType || undefined,
+      custom_value2: projectStatusStorageValue(editStatus) || undefined,
+    }),
+    onSuccess: async () => {
+      await invalidateFinance();
+      await queryClient.invalidateQueries({ queryKey: keys.project(projectId) });
+      setEditOpen(false);
+      showToast('تم تحديث المشروع', 'ok');
+    },
+    onError: (error) => showToast(error.message, 'error'),
+  });
 
   const uploadMutation = useMutation({
     mutationFn: uploadWithCategory,
@@ -90,9 +144,17 @@ export function ProjectDetail({ projectId, hidden, onBack }) {
 
       {data ? (
         <header className="os-project-detail__head">
-          <h2 className="text-2xl font-semibold" style={{ color: C.ink, fontFamily: FONT_HEAD }}>
-            {data.name}
-          </h2>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <h2 className="text-2xl font-semibold" style={{ color: C.ink, fontFamily: FONT_HEAD }}>
+              {data.name}
+            </h2>
+            {canEdit ? (
+              <GhostButton type="button" onClick={() => setEditOpen(true)}>
+                <Pencil size={15} />
+                تعديل
+              </GhostButton>
+            ) : null}
+          </div>
           <p className="text-base mt-1" style={{ color: C.inkSoft }}>
             {data.client?.name || '—'}
             {data.due_date ? ` · ${data.due_date}` : ''}
@@ -157,6 +219,52 @@ export function ProjectDetail({ projectId, hidden, onBack }) {
           })}
         </ul>
       </section>
+
+      <Sheet open={editOpen} title="تعديل المشروع" onClose={() => setEditOpen(false)}>
+        <Field label="اسم المشروع">
+          <TextInput value={editName} onChange={(event) => setEditName(event.target.value)} />
+        </Field>
+        <Field label="نوع المشروع">
+          {configuredServiceNames.length === 0 ? (
+            <TextInput value={editType} onChange={(event) => setEditType(event.target.value)} />
+          ) : (
+            <select
+              className="os-projects-select"
+              value={editType}
+              onChange={(event) => setEditType(event.target.value)}
+            >
+              {configuredServiceNames.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="حالة المشروع">
+          <select
+            className="os-projects-select"
+            value={editStatus}
+            onChange={(event) => setEditStatus(event.target.value)}
+          >
+            {PROJECT_STATUS_OPTIONS.filter((item) => item.id !== 'all').map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="قيمة المشروع">
+          <TextInput value={editAmount} onChange={(event) => setEditAmount(event.target.value)} className="tabular-nums" />
+        </Field>
+        <Field label="تاريخ الاستحقاق">
+          <TextInput type="date" value={editDue} onChange={(event) => setEditDue(event.target.value)} />
+        </Field>
+        <p className="text-sm" style={{ color: C.inkSoft }}>العميل: {data?.client?.name || '—'} (لا يتغيّر من هنا)</p>
+        <PrimaryButton
+          disabled={!editName.trim() || editMutation.isPending}
+          loading={editMutation.isPending}
+          onClick={() => editMutation.mutate()}
+        >
+          حفظ التعديلات
+        </PrimaryButton>
+      </Sheet>
 
       <DocumentUploadSheet
         open={uploadOpen}

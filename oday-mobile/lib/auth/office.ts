@@ -5,13 +5,12 @@ export const LOCAL_TOKEN_PREFIX = 'local:';
 const OFFICE_USERNAME = 'oday';
 const OFFICE_PASSWORD = 'oday';
 
-/** Local demo login — Expo development only, never in production/release builds. */
+/** Optional demo login — set EXPO_PUBLIC_ODAY_LOCAL_LOGIN=true in dev only. */
 export function isLocalOfficeLoginEnabled(): boolean {
   if (!__DEV__) {
     return false;
   }
-  const env = String(process.env.EXPO_PUBLIC_APP_ENV ?? '').toLowerCase();
-  return env !== 'production';
+  return String(process.env.EXPO_PUBLIC_ODAY_LOCAL_LOGIN ?? '').toLowerCase() === 'true';
 }
 
 export function isLocalToken(token?: string | null) {

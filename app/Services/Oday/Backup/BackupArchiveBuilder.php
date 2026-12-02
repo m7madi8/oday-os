@@ -66,7 +66,7 @@ final class BackupArchiveBuilder
      */
     private function companyDatabaseExport(int $companyId): array
     {
-        $tables = ['oday_cheques', 'company_settings'];
+        $tables = ['oday_cheques', 'company_settings', 'oday_dashboard_items'];
         $payload = ['company_id' => $companyId, 'tables' => []];
         foreach ($tables as $table) {
             if (! DB::getSchemaBuilder()->hasTable($table)) {

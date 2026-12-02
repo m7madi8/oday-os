@@ -44,7 +44,7 @@ Set-Content -Path (Join-Path $Root 'oday-mobile\.env') -Value $mobileEnv -Encodi
 $dashboardEnvPath = Join-Path $Root 'dashboard\.env'
 @"
 VITE_ODAY_LARAVEL=http://127.0.0.1:8000
-VITE_ODAY_API_URL=
+VITE_ODAY_API_URL=http://127.0.0.1:8000
 "@ | Set-Content -Path $dashboardEnvPath -Encoding utf8
 
 Write-Host ""
@@ -53,7 +53,7 @@ Write-Host "  API        $ApiUrl"
 Write-Host "  Dashboard  http://${LanIp}:5173"
 Write-Host "  Phone APK  talks to $ApiUrl  (restart the app after API changes)"
 Write-Host "  Phone UI   scan the Expo QR for instant screen updates"
-Write-Host "  Mobile login: server $ApiUrl | user oday | pass oday"
+  Write-Host "  Mobile login: server $ApiUrl | user adminoday | pass odaypass"
 Write-Host ""
 if (-not (Test-PortOpen 3306)) {
   Write-Host "WARNING: Nothing is listening on MySQL port 3306."

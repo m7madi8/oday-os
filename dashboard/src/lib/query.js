@@ -22,6 +22,7 @@ export const queryClient = new QueryClient({
 });
 
 export const keys = {
+  marketRates: ['market-rates'],
   overview: ['overview'],
   office: ['office-settings'],
   session: ['session'],

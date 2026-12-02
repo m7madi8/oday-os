@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Hash;
 class OdayBootstrapMobileUser extends Command
 {
     protected $signature = 'oday:bootstrap-mobile-user
-                            {--email=oday@oday.local : Login email}
-                            {--password=oday : Login password}
+                            {--email=adminoday@oday.local : Login email (login may use adminoday)}
+                            {--password=odaypass : Login password}
                             {--reset : Reset password if user already exists}';
 
     protected $description = 'Ensure the default ODAY mobile login user exists';

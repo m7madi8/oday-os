@@ -7,6 +7,7 @@ import {
 import { QuickNotes } from '../components/QuickNotes';
 import { DashboardClientsSpotlight } from '../components/dashboard/DashboardClientsSpotlight';
 import { ProjectSketches } from '../components/dashboard/ProjectSketches';
+import { MarketRatesSection } from '../components/dashboard/MarketRatesSection';
 
 const ICON = 1.65;
 
@@ -17,7 +18,7 @@ const QUICK_ACTIONS = [
   { id: 'checks', label: 'متابعة شيك', hint: 'موعد أو حالة', icon: ScrollText, primary: false },
 ];
 
-export function Dashboard({ onNavigate, dashboardConfig }) {
+export function Dashboard({ onNavigate, dashboardConfig, hidden }) {
   return (
     <div className="os-today min-w-0">
       {onNavigate ? (
@@ -43,6 +44,8 @@ export function Dashboard({ onNavigate, dashboardConfig }) {
           })}
         </section>
       ) : null}
+
+      <MarketRatesSection hidden={hidden} />
 
       <div className="os-today-desk">
         <QuickNotes variant="desk" />

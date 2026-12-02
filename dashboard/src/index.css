@@ -247,6 +247,307 @@ body {
   margin-bottom: 0.15rem;
 }
 
+.os-market-section {
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+.os-market-section__head {
+  margin-bottom: 0.85rem;
+}
+
+.os-market-section__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.os-market-section__sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted, #5c5c5c);
+}
+
+.os-market-section__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (min-width: 900px) {
+  .os-market-section__grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1.15rem;
+    align-items: start;
+  }
+}
+
+.os-market-overview,
+.os-market-converter {
+  min-width: 0;
+}
+
+.os-market-overview__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.os-market-overview__title,
+.os-market-converter__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.os-market-overview__meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted, #5c5c5c);
+  line-height: 1.5;
+}
+
+.os-market-meta-sep {
+  margin-inline: 0.25rem;
+  opacity: 0.55;
+}
+
+.os-market-status.is-fresh {
+  color: var(--state-ok, #1b7f4b);
+}
+
+.os-market-status.is-official {
+  color: var(--state-ok, #1b7f4b);
+}
+
+.os-market-status.is-stale {
+  color: var(--state-warn, #9a6b00);
+}
+
+.os-market-status.is-error {
+  color: var(--state-error, #b42318);
+}
+
+.os-market-source {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  opacity: 0.72;
+}
+
+.os-market-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.os-market-refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.os-market-refresh .is-spinning {
+  animation: os-spin 0.9s linear infinite;
+}
+
+@keyframes os-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.os-market-quotes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.os-market-quote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: var(--paper-50, #fff);
+}
+
+.os-market-quote__lead {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.os-market-quote__symbol {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--paper-100, #f4f4f4);
+  border: 1px solid var(--surface-border);
+  flex-shrink: 0;
+}
+
+.os-market-quote__name {
+  display: block;
+  font-size: 0.88rem;
+}
+
+.os-market-quote__code {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-muted, #5c5c5c);
+}
+
+.os-market-quote__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.os-market-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.os-market-change.is-up {
+  color: var(--state-ok, #1b7f4b);
+}
+
+.os-market-change.is-down {
+  color: var(--state-error, #b42318);
+}
+
+.os-market-gold-summary {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px dashed var(--surface-border);
+  border-radius: var(--radius-control);
+  font-size: 0.78rem;
+}
+
+.os-market-gold-summary__title {
+  margin: 0 0 0.45rem;
+  font-weight: 600;
+}
+
+.os-market-gold-summary__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.35rem 0.65rem;
+}
+
+.os-market-disclaimer {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-muted, #5c5c5c);
+  line-height: 1.45;
+}
+
+.os-market-empty {
+  margin: 0.35rem 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted, #5c5c5c);
+}
+
+.os-market-converter__mode {
+  display: inline-flex;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  margin-bottom: 0.65rem;
+}
+
+.os-market-converter__mode button {
+  border: none;
+  background: transparent;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.os-market-converter__mode button.is-active {
+  background: var(--black-950, #111);
+  color: #fff;
+}
+
+.os-market-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.os-market-select {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+.os-market-swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0.15rem 0 0.5rem;
+  padding: 0.35rem;
+  border: 1px dashed var(--surface-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.os-market-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--surface-border);
+  margin: 0.35rem 0 0.55rem;
+  font-size: 0.78rem;
+}
+
+.os-market-result strong {
+  font-size: 1.05rem;
+}
+
+.os-market-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
 .os-today-desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1635,8 +1936,8 @@ button.os-projects-row:hover {
 }
 
 .app-frame {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: block;
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -1649,6 +1950,24 @@ button.os-projects-row:hover {
   overflow: hidden;
   background: var(--black-950);
   border-inline-end: 1px solid var(--line-800);
+}
+
+.app-sidebar-backdrop {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.app-sidebar-backdrop.is-visible {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.os-sidebar-brand-logo {
+  max-width: min(118px, 58vw);
+  height: auto;
 }
 
 .app-main {
@@ -1763,7 +2082,13 @@ button.os-projects-row:hover {
 
 @media (max-width: 767px) {
   html:not([data-desktop]) .app-content {
-    padding: 0 1.1rem 7.25rem;
+    padding: 0 1.1rem 7.25rem; /* room for bottom tab bar */
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  html:not([data-desktop]) .app-content {
+    padding: 1rem 1.35rem 2rem;
   }
 }
 
@@ -2817,30 +3142,58 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
-@media (max-width: 767px) {
-  .app-sidebar {
+/* Phone + tablet: overlay drawer. Persistent rail removed — it crushed content on iPad. */
+@media (max-width: 1023px) {
+  html:not([data-desktop]) .app-frame {
+    display: block;
+  }
+
+  html:not([data-desktop]) .app-main {
+    width: 100%;
+    height: 100%;
+  }
+
+  html:not([data-desktop]) .app-sidebar {
     position: fixed;
     inset-block: 0;
-    left: 0;
-    right: auto;
-    width: min(18.5rem, 88vw);
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    width: min(20rem, 86vw);
+    max-width: 22rem;
+    height: 100%;
     z-index: 50;
-    transform: translate3d(-100%, 0, 0);
     visibility: hidden;
     pointer-events: none;
     transition: transform 0.24s cubic-bezier(0.22, 0.9, 0.32, 1), visibility 0.24s;
   }
 
-  .app-sidebar.is-open {
+  html[dir='rtl']:not([data-desktop]) .app-sidebar {
+    transform: translate3d(100%, 0, 0);
+  }
+
+  html[dir='ltr']:not([data-desktop]) .app-sidebar {
+    transform: translate3d(-100%, 0, 0);
+  }
+
+  html:not([data-desktop]) .app-sidebar.is-open {
     transform: none;
     visibility: visible;
     pointer-events: auto;
   }
+
+  html:not([data-desktop]) .app-sidebar-backdrop {
+    display: none;
+  }
+
+  html:not([data-desktop]) .app-sidebar-backdrop.is-visible {
+    display: block;
+  }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .app-frame {
-    grid-template-columns: 4.25rem minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: 16.25rem minmax(0, 1fr);
   }
 
   .app-sidebar {
@@ -2851,15 +3204,19 @@ a:focus-visible {
     width: auto;
     height: 100%;
   }
-}
 
-@media (min-width: 1024px) {
-  .app-frame {
-    grid-template-columns: 16.25rem minmax(0, 1fr);
+  .app-sidebar-backdrop,
+  .app-sidebar-backdrop.is-visible {
+    display: none !important;
+  }
+
+  .app-sidebar-close {
+    display: none !important;
   }
 }
 
 html[data-desktop] .app-frame {
+  display: grid;
   grid-template-columns: 16.25rem minmax(0, 1fr);
 }
 
@@ -2870,6 +3227,15 @@ html[data-desktop] .app-sidebar {
   pointer-events: auto !important;
   width: auto;
   height: 100%;
+}
+
+html[data-desktop] .app-sidebar-backdrop,
+html[data-desktop] .app-sidebar-backdrop.is-visible {
+  display: none !important;
+}
+
+html[data-desktop] .app-sidebar-close {
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2901,7 +3267,8 @@ html[data-desktop] #app-sidebar * {
   min-width: 720px;
 }
 
-@media (max-width: 767px) {
+/* Compact shell for phones AND tablets: hamburger topbar, no persistent sidebar. */
+@media (max-width: 1023px) {
   html:not([data-desktop]) {
     -webkit-tap-highlight-color: transparent;
   }
@@ -2925,7 +3292,7 @@ html[data-desktop] #app-sidebar * {
     align-items: center;
     gap: 0.7rem;
     margin: 0;
-    padding: max(env(safe-area-inset-top), 10px) 1rem 14px;
+    padding: max(env(safe-area-inset-top), 10px) 1.15rem 14px;
     background: color-mix(in srgb, var(--paper-50) 86%, transparent);
     backdrop-filter: blur(18px) saturate(1.15);
     -webkit-backdrop-filter: blur(18px) saturate(1.15);
@@ -3070,6 +3437,12 @@ html[data-desktop] #app-sidebar * {
     box-shadow: var(--shadow-sm);
   }
 
+  html:not([data-desktop]) .app-content {
+    padding: 0.85rem 1.25rem 2rem;
+  }
+}
+
+@media (max-width: 767px) {
   html:not([data-desktop]) .os-surface,
   html:not([data-desktop]) .os-status,
   html:not([data-desktop]) .os-search {

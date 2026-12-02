@@ -1,4 +1,4 @@
-/** Office login for the hosted dashboard. The session stays in this browser. */
+/** Optional demo login — off by default; set VITE_ODAY_LOCAL_LOGIN=true to enable. */
 
 export const LOCAL_TOKEN_PREFIX = 'local:';
 
@@ -6,7 +6,7 @@ const OFFICE_USERNAME = 'oday';
 const OFFICE_PASSWORD = 'oday';
 
 export function isLocalOfficeLoginEnabled() {
-  return true;
+  return String(import.meta.env.VITE_ODAY_LOCAL_LOGIN || '').toLowerCase() === 'true';
 }
 
 export function isLocalToken(token) {

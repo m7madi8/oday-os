@@ -7,22 +7,24 @@ import {
 } from '../office';
 
 describe('office local login gate', () => {
-  const previousDev = import.meta.env.DEV;
+  const previousFlag = import.meta.env.VITE_ODAY_LOCAL_LOGIN;
 
   afterEach(() => {
-    import.meta.env.DEV = previousDev;
+    import.meta.env.VITE_ODAY_LOCAL_LOGIN = previousFlag;
   });
 
-  it('allows oday/oday in development and production builds', () => {
-    import.meta.env.DEV = true;
+  it('allows oday/oday only when VITE_ODAY_LOCAL_LOGIN is true', () => {
+    import.meta.env.VITE_ODAY_LOCAL_LOGIN = 'true';
     expect(isLocalOfficeLoginEnabled()).toBe(true);
     expect(isOfficeLogin('oday', 'oday')).toBe(true);
     expect(tryLocalOfficeSession('oday', 'oday')?.token).toBe('local:oday');
+  });
 
-    import.meta.env.DEV = false;
-    expect(isLocalOfficeLoginEnabled()).toBe(true);
-    expect(isOfficeLogin('oday', 'oday')).toBe(true);
-    expect(tryLocalOfficeSession('oday', 'oday')?.token).toBe('local:oday');
+  it('blocks demo login when flag is not set', () => {
+    import.meta.env.VITE_ODAY_LOCAL_LOGIN = '';
+    expect(isLocalOfficeLoginEnabled()).toBe(false);
+    expect(isOfficeLogin('oday', 'oday')).toBe(false);
+    expect(tryLocalOfficeSession('oday', 'oday')).toBe(null);
   });
 
   it('detects local tokens', () => {

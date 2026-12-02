@@ -33,6 +33,24 @@ return [
     'cheques' => [
         // Duplicate key = SHA-256(bank_id|bank_name|account_reference|cheque_number). Null/empty account_reference is treated as "" (collisions possible across cheques with no account on file).
     ],
+    'dashboard' => [
+        // mysql | json — falls back to json until oday_dashboard_items exists
+        'driver' => env('ODAY_DASHBOARD_DRIVER', 'mysql'),
+    ],
+    'market' => [
+        // Preferred FX source: Bank of Israel official rates (ILS-based).
+        'boi_url' => env('ODAY_MARKET_BOI_URL', 'https://www.boi.org.il/PublicApi/GetExchangeRates'),
+        // Secondary ECB source for USD/EUR only (does not publish JOD).
+        'frankfurter_url' => env('ODAY_MARKET_FRANKFURTER_URL', 'https://api.frankfurter.app'),
+        // Free commercial-use XAU/USD spot (no API key for /price). Cache ~30–60s per provider guidance.
+        'gold_url' => env('ODAY_MARKET_GOLD_URL', 'https://api.gold-api.com'),
+        'fx_cache_seconds' => (int) env('ODAY_MARKET_FX_CACHE_SECONDS', 3600),
+        'gold_cache_seconds' => (int) env('ODAY_MARKET_GOLD_CACHE_SECONDS', 60),
+        // Set ODAY_MARKET_HTTP_VERIFY=false only on broken-local CA hosts (never in production).
+        'http_verify' => filter_var(env('ODAY_MARKET_HTTP_VERIFY', true), FILTER_VALIDATE_BOOL),
+        // Absolute path to a CA bundle (.pem). Empty = auto-detect project/composer CA bundle.
+        'ca_bundle' => env('ODAY_MARKET_CA_BUNDLE', ''),
+    ],
     'backup' => [
         'encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
         'cron_secret' => env('CRON_SECRET'),

@@ -14,7 +14,11 @@ class OdayDashboardController extends Controller
 {
     public function index(OdayDashboardStore $store): JsonResponse
     {
-        return response()->json(['items' => $this->visibleItems($store->all())]);
+        $companyId = (int) auth()->user()->companyId();
+        $items = $store->allForCompany($companyId);
+        $items = $this->withoutHiddenOfficeKeys($items);
+
+        return response()->json(['items' => $items]);
     }
 
     public function show(string $key, OdayDashboardStore $store): JsonResponse
@@ -23,11 +27,12 @@ class OdayDashboardController extends Controller
             return $error;
         }
 
-        if ($this->hidesOfficeKey($key)) {
+        if ($this->isBlockedItemKey($key)) {
             return response()->json(['message' => 'not found'], 404);
         }
 
-        $row = $store->all()[$key] ?? null;
+        $companyId = (int) auth()->user()->companyId();
+        $row = $store->getForCompany($companyId, $key);
 
         return response()->json([
             'key' => $key,
@@ -53,12 +58,30 @@ class OdayDashboardController extends Controller
             return response()->json(['message' => 'value too large'], 422);
         }
 
-        if ($this->hidesOfficeKey($key)) {
+        if ($this->isBlockedItemKey($key)) {
             return response()->json(['message' => 'not found'], 404);
         }
 
+        $companyId = (int) auth()->user()->companyId();
         $updatedAt = (int) $request->input('updated_at', (int) round(microtime(true) * 1000));
-        $row = $store->put($key, $value, $updatedAt);
+
+        $existing = $store->getForCompany($companyId, $key);
+        if ($existing && $updatedAt < (int) $existing['updated_at']) {
+            return response()->json([
+                'message' => 'conflict',
+                'server_updated_at' => (int) $existing['updated_at'],
+            ], 409);
+        }
+
+        $row = $store->putForCompany($companyId, $key, $value, $updatedAt);
+        if (! $row) {
+            $existing = $store->getForCompany($companyId, $key);
+
+            return response()->json([
+                'message' => 'conflict',
+                'server_updated_at' => (int) ($existing['updated_at'] ?? 0),
+            ], 409);
+        }
 
         return response()->json([
             'key' => $key,
@@ -77,35 +100,20 @@ class OdayDashboardController extends Controller
     }
 
     /**
-     * Office settings are stored per company by MobileOfficeSettingsController.
-     * The unscoped key and another company's key are not readable or writable here.
+     * Office settings use the dedicated /office-settings API.
      *
      * @param  array<string, mixed>  $items
      * @return array<string, mixed>
      */
-    private function visibleItems(array $items): array
+    private function withoutHiddenOfficeKeys(array $items): array
     {
-        $visible = [];
-        foreach ($items as $key => $row) {
-            if ($this->hidesOfficeKey((string) $key)) {
-                continue;
-            }
-            $visible[$key] = $row;
-        }
+        unset($items['office-settings']);
 
-        return $visible;
+        return $items;
     }
 
-    private function hidesOfficeKey(string $key): bool
+    private function isBlockedItemKey(string $key): bool
     {
-        if ($key === 'office-settings') {
-            return true;
-        }
-        if (! str_starts_with($key, 'office-settings:')) {
-            return false;
-        }
-        $companyId = auth()->user()?->companyId();
-
-        return $companyId === null || $key !== 'office-settings:'.(int) $companyId;
+        return $key === 'office-settings' || str_starts_with($key, 'office-settings:');
     }
 }

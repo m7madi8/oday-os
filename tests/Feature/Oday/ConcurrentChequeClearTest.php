@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Oday;
 
+use PHPUnit\Framework\Attributes\WithoutProcessIsolation;
 use App\Models\OdayCheque;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Support\Carbon;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\MockAccountData;
 use Tests\TestCase;
 
+#[WithoutProcessIsolation]
 class ConcurrentChequeClearTest extends TestCase
 {
     use MakesHash;
@@ -78,16 +80,21 @@ class ConcurrentChequeClearTest extends TestCase
      */
     private function startWorker(string $hash, string $file): array
     {
+        $worker = getenv('ODAY_CONCURRENT_WORKER') ?: base_path('tests/Feature/Oday/concurrent_clear_worker.php');
         $command = [
             PHP_BINARY,
-            base_path('tests/Feature/Oday/concurrent_clear_worker.php'),
+            '-d',
+            'memory_limit=512M',
+            $worker,
             $hash,
             (string) $this->token,
             (string) config('ninja.api_secret'),
             $file,
         ];
         $pipes = [];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path());
+        $env = $_ENV;
+        $env['ODAY_APP_ROOT'] = base_path();
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         $this->assertIsResource($process);
 
         return [$process, $pipes, $file];

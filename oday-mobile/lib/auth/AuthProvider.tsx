@@ -19,11 +19,33 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function restoreSession(): Promise<StoredSession | null> {
   const stored = await loadSession();
-  if (stored?.token && isLocalToken(stored.token) && !isLocalOfficeLoginEnabled()) {
-    await clearSession();
-    return null;
+  if (!stored?.token) return null;
+
+  if (isLocalToken(stored.token)) {
+    if (!isLocalOfficeLoginEnabled()) {
+      await clearSession();
+      return null;
+    }
+    return stored;
   }
-  return stored;
+
+  try {
+    const live = await authApi.fetchSession();
+    const next: StoredSession = {
+      token: stored.token,
+      user: live?.user ?? stored.user,
+      company: live?.company ?? stored.company,
+    };
+    await saveSession(next);
+    return next;
+  } catch (err: unknown) {
+    const status = err && typeof err === 'object' && 'status' in err ? (err as { status?: number }).status : undefined;
+    if (status === 401 || status === 403) {
+      await clearSession();
+      return null;
+    }
+    return stored;
+  }
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {

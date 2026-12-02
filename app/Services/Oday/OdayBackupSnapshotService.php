@@ -14,7 +14,8 @@ class OdayBackupSnapshotService
     public function build(User $user): array
     {
         $company = $user->company;
-        $items = $this->store->all();
+        $companyId = (int) $user->companyId();
+        $items = $this->store->allForCompany($companyId);
 
         $office = $this->decodeItem($items['office-settings'] ?? null);
         $dashboard = $this->decodeItem($items['dashboard-settings'] ?? null);

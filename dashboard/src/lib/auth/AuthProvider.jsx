@@ -6,16 +6,38 @@ import { isLocalOfficeLoginEnabled, isLocalToken, tryLocalOfficeSession } from '
 import { clearSession, loadSession, saveSession } from './session';
 import { queryClient } from '../query';
 import { loadStoredServerUrl } from '../env';
+import { clearDashboardCache } from '../storage';
 
 const AuthContext = createContext(null);
 
 async function restoreSession() {
   const stored = await loadSession();
-  if (stored?.token && isLocalToken(stored.token) && !isLocalOfficeLoginEnabled()) {
-    await clearSession();
-    return null;
+  if (!stored?.token) return null;
+
+  if (isLocalToken(stored.token)) {
+    if (!isLocalOfficeLoginEnabled()) {
+      await clearSession();
+      return null;
+    }
+    return stored;
   }
-  return stored;
+
+  try {
+    const live = await authApi.fetchSession();
+    const next = {
+      token: stored.token,
+      user: live?.user ?? stored.user,
+      company: live?.company ?? stored.company,
+    };
+    await saveSession(next);
+    return next;
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403) {
+      await clearSession();
+      return null;
+    }
+    return stored;
+  }
 }
 
 export function AppProviders({ children }) {
@@ -29,6 +51,7 @@ export function AppProviders({ children }) {
       /* local logout still proceeds */
     }
     await clearSession();
+    clearDashboardCache();
     queryClient.clear();
     setSession(null);
   }, [session?.token]);
@@ -62,6 +85,7 @@ export function AppProviders({ children }) {
 
   const applySession = useCallback(async (payload) => {
     queryClient.clear();
+    clearDashboardCache();
     await saveSession(payload);
     setSession({ token: payload.token, user: payload.user, company: payload.company });
   }, []);

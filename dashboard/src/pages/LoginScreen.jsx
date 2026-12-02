@@ -56,7 +56,11 @@ const copy = {
 };
 
 function resolveErrorMessage(err, t) {
-  if (err?.code === 'SERVER') return t.errorServer;
+  if (err?.code === 'SERVER') {
+    const detail = String(err?.message || '').trim();
+    if (detail && detail !== 'SERVER') return detail;
+    return t.errorServer;
+  }
   if (err?.message) return err.message;
   return t.errorAuth;
 }

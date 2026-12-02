@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { C } from '../theme';
 import { isDesktop } from '../lib/desktop';
-import { getRuntimeServerUrl, persistServerUrl } from '../lib/env';
+import { apiConfigurationError, getRuntimeServerUrl, isApiConfigured, persistServerUrl } from '../lib/env';
 import { precheckLogin } from '../lib/api/auth';
 import { useAuth } from '../lib/auth/AuthProvider';
 import LoginScreen from './LoginScreen';
 
-function taggedError(code) {
-  const error = new Error(code);
+function taggedError(code, message) {
+  const error = new Error(message || code);
   error.code = code;
   return error;
 }
@@ -22,15 +22,12 @@ export function Login() {
   async function onLogin(username, password) {
     const user = username.trim();
     const pass = password.trim();
-    const office = user.toLowerCase() === 'oday' && pass === 'oday';
-
-    if (office) {
-      return authenticate(user, pass);
-    }
 
     if (desktop) {
       const next = await persistServerUrl(serverUrl);
-      if (!next) throw taggedError('SERVER');
+      if (!next) throw taggedError('SERVER', apiConfigurationError());
+    } else if (!isApiConfigured()) {
+      throw taggedError('SERVER', apiConfigurationError());
     }
 
     if (!needOtp) {
