@@ -43,6 +43,7 @@ _ide_helper.php
 
 # Ignore local migrations
 storage/migrations
+storage/exports/
 
 .php_cs.cache
 public/test.pdf

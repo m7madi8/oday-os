@@ -19,7 +19,8 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    // Custom middleware App\Http\Middleware\Cors uses config('oday.cors') — keep Laravel config aligned.
+    'allowed_origins' => array_filter(array_map('trim', explode(',', env('ODAY_CORS_ORIGINS', '*')))) ?: ['*'],
 
     'allowed_origins_patterns' => [],
 

@@ -39,6 +39,12 @@ All Pro and Enterprise features from the hosted app are included in the source-a
 * [Invoice Ninja - User Guide](https://invoiceninja.github.io/en/user-guide/)
 * [Invoice Ninja - Self-Hosted Installation Guide](https://invoiceninja.github.io/en/self-host-installation/)
 
+## Production hosting
+
+- **Primary (Railway):** [`deploy/railway/README.md`](deploy/railway/README.md) — MySQL + Laravel on Railway trial; in-container `schedule:work`.
+- **Fallback (Oracle Cloud):** [`deploy/oci/README.md`](deploy/oci/README.md).
+- **Clients (Vercel / Electron):** [`docs/deployment/VERCEL_AND_CLIENTS.md`](docs/deployment/VERCEL_AND_CLIENTS.md).
+
 ## Installation Options and Clients
 
 ### Mobile Apps

@@ -1,0 +1,11 @@
+# Railway must use the Dockerfile (railway.toml). Root package.json is for local dev only.
+# Without this, Nixpacks may run npm install on the repo root and OOM (exit 137) on trial builders.
+
+[phases.setup]
+nixPkgs = []
+
+[phases.install]
+cmds = ["echo 'Use Dockerfile build — see railway.toml'"]
+
+[phases.build]
+cmds = []

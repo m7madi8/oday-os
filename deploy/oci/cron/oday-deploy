@@ -1,0 +1,8 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+# Laravel scheduler (deploy user)
+* * * * * deploy cd /var/www/oday-os && /usr/bin/php artisan schedule:run >> /var/log/oday-schedule.log 2>&1
+
+# Operator full backup daily 02:40 UTC
+40 2 * * * root /var/www/oday-os/deploy/oci/operator-backup.sh >> /var/log/oday-operator-backup.log 2>&1

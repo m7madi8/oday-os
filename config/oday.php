@@ -11,6 +11,14 @@ return [
     'product' => 'لوحة التحكم — عدي أبو ضحى',
     'dashboard_url' => rtrim(env('ODAY_DASHBOARD_URL', env('REACT_URL', 'http://localhost:5173')), '/'),
     'dashboard_token' => env('ODAY_DASHBOARD_TOKEN', ''),
+    'cors' => [
+        // Comma-separated browser origins (e.g. Vercel preview + production). Never put secrets here.
+        'origins' => env('ODAY_CORS_ORIGINS', ''),
+        'origin_patterns' => env('ODAY_CORS_ORIGIN_PATTERNS', ''),
+        // Electron bundled UI (oday://) and some desktop webviews.
+        'allow_oday_scheme' => env('ODAY_CORS_ALLOW_ODAY_SCHEME', true),
+        'allow_null_origin' => env('ODAY_CORS_ALLOW_NULL_ORIGIN', false),
+    ],
     'ai' => [
         'api_key' => env('ODAY_AI_API_KEY', ''),
         'base_url' => env('ODAY_AI_BASE_URL', 'https://api.openai.com/v1'),
