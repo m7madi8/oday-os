@@ -11,6 +11,12 @@
 
 If the build log shows `npm install`, the service is **not** using the Dockerfile — fix the builder in Settings → Build.
 
+Local image test (Docker Desktop running):
+
+```bash
+docker build -f deploy/railway/Dockerfile -t oday-os-api .
+```
+
 ## Deploy
 
 | Setting | Value |
