@@ -32,9 +32,10 @@ $storageTar = Join-Path $OutDir "storage-app_$Stamp.tar.gz"
 Write-Host "Exporting database $dbName ..."
 
 $docker = Get-Command docker -ErrorAction SilentlyContinue
-if ($docker -and (docker ps --format '{{.Names}}' 2>$null) -match 'mysql|oday') {
-    $container = (docker ps --format '{{.Names}}' | Where-Object { $_ -match 'mysql|oday' } | Select-Object -First 1)
-    docker exec $container mysqldump "-u$dbUser" "-p$dbPass" --no-tablespaces --single-transaction --routines --triggers $dbName -r /tmp/oday_dump.sql
+if ($docker -and (docker ps --format '{{.Names}}' 2>$null) -match 'mysql') {
+    $container = (docker ps --format '{{.Names}}' | Where-Object { $_ -match 'mysql' -and $_ -notmatch 'postgres' } | Select-Object -First 1)
+    if (-not $container) { throw 'No MySQL container running (docker compose up -d mysql).' }
+    docker exec $container mysqldump --host=127.0.0.1 --port=3306 "-u$dbUser" "-p$dbPass" --no-tablespaces --single-transaction --routines --triggers $dbName -r /tmp/oday_dump.sql
     if ($LASTEXITCODE -ne 0) { throw "mysqldump inside container failed" }
     docker cp "${container}:/tmp/oday_dump.sql" $sqlFile
     docker exec $container rm -f /tmp/oday_dump.sql
