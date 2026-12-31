@@ -4,6 +4,9 @@ import App from './App.jsx';
 import { AppErrorBoundary } from './components/AppErrorBoundary.jsx';
 import { AppProviders } from './lib/auth/AuthProvider.jsx';
 import './index.css';
+import { initShellBridge } from './lib/shellBridge';
+
+initShellBridge();
 
 const isElectron =
   Boolean(window.oday) || /Electron/i.test(navigator.userAgent || '');

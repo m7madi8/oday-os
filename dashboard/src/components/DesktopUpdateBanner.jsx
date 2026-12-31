@@ -48,10 +48,10 @@ export function DesktopUpdateBanner() {
 
   const body =
     phase === 'available'
-      ? `الإصدار ${version} — الإصدار الحالي ${currentVersion}`
+      ? `إصدار البرنامج (المثبّت) ${version} — الحالي ${currentVersion}`
       : phase === 'downloading'
         ? `${Math.max(0, Math.min(100, percent || 0))}%`
-        : 'أعد التشغيل لتثبيت أحدث نسخة من ODAY OS.';
+        : 'أعد التشغيل لتثبيت تحديث برنامج Windows. تحديثات الواجهة من Vercel لا تحتاج مثبّتاً جديداً.';
 
   return (
     <aside

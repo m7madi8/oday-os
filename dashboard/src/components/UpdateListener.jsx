@@ -1,6 +1,11 @@
 import { DesktopUpdateBanner } from './DesktopUpdateBanner';
+import { UiDeployRefreshBanner } from './UiDeployRefreshBanner';
 
-/** @deprecated Use DesktopUpdateBanner directly; kept for App.jsx imports. */
 export function UpdateListener() {
-  return <DesktopUpdateBanner />;
+  return (
+    <>
+      <UiDeployRefreshBanner />
+      <DesktopUpdateBanner />
+    </>
+  );
 }

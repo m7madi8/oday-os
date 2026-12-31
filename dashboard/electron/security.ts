@@ -1,29 +1,66 @@
 import { session, shell, type BrowserWindow } from 'electron';
+import { app } from 'electron';
+import { getTrustedOrigins, isTrustedRendererUrl, refreshTrustedOrigins } from './trustedOrigins';
+import { normalizeOrigin } from './canonical';
 
-const ALLOWED_SCHEMES = new Set(['https:', 'http:', 'mailto:', 'tel:']);
+export { assertIpcTrusted, refreshTrustedOrigins, getTrustedOrigins, isTrustedRendererUrl } from './trustedOrigins';
+
+const ALLOWED_EXTERNAL_SCHEMES = new Set(['https:', 'http:', 'mailto:', 'tel:']);
 
 export function isExternalUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return ALLOWED_SCHEMES.has(parsed.protocol);
+    return ALLOWED_EXTERNAL_SCHEMES.has(parsed.protocol);
   } catch {
     return false;
   }
 }
 
 function originOf(url: string) {
+  return normalizeOrigin(url) || '';
+}
+
+function isLocalDevHttp(url: string) {
+  if (app.isPackaged) return false;
   try {
-    return new URL(url).origin;
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname);
   } catch {
-    return '';
+    return false;
   }
+}
+
+export function isNavigationAllowed(url: string, devServerUrl?: string) {
+  if (!url) return false;
+  if (devServerUrl && url.startsWith(devServerUrl)) return true;
+  if (url.startsWith('oday://offline')) return true;
+  if (url.startsWith('oday://') || url.startsWith('file://')) {
+    return isTrustedRendererUrl(url);
+  }
+  if (isLocalDevHttp(url)) return true;
+  if (app.isPackaged) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:') return false;
+    } catch {
+      return false;
+    }
+  }
+  return isTrustedRendererUrl(url);
+}
+
+export function allowedRemoteOriginsForWindow() {
+  refreshTrustedOrigins();
+  return getTrustedOrigins();
 }
 
 export function applyWindowSecurity(
   win: BrowserWindow,
   devServerUrl?: string,
-  remoteOrigins: Set<string> = new Set(),
+  _remoteOrigins?: Set<string>,
 ) {
+  refreshTrustedOrigins();
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isExternalUrl(url)) {
       void shell.openExternal(url);
@@ -32,10 +69,7 @@ export function applyWindowSecurity(
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    const allowedDev = Boolean(devServerUrl && url.startsWith(devServerUrl));
-    const allowedApp = url.startsWith('oday://') || url.startsWith('file://');
-    const allowedRemote = remoteOrigins.has(originOf(url));
-    if (!allowedDev && !allowedApp && !allowedRemote) {
+    if (!isNavigationAllowed(url, devServerUrl)) {
       event.preventDefault();
       if (isExternalUrl(url)) {
         void shell.openExternal(url);
@@ -52,4 +86,17 @@ export function hardenSession() {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
     callback(false);
   });
+}
+
+export function isShellOpenUrlAllowed(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') return true;
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (app.isPackaged && parsed.protocol !== 'https:') return false;
+    if (isLocalDevHttp(url)) return true;
+    return getTrustedOrigins().has(parsed.origin);
+  } catch {
+    return false;
+  }
 }

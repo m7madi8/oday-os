@@ -1,4 +1,5 @@
-import { app, ipcMain, powerMonitor, type BrowserWindow } from 'electron';
+import { app, ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { assertIpcTrusted } from './trustedOrigins';
 import electronUpdater from 'electron-updater';
 import type { ProgressInfo, UpdateInfo } from 'electron-updater';
 
@@ -71,19 +72,27 @@ async function runCheck() {
 export async function setupAutoUpdater(resolveWindow: () => BrowserWindow | null) {
   getWindow = resolveWindow;
 
-  ipcMain.handle('oday:update:get-state', () => publicState());
+  const guard = (event: IpcMainInvokeEvent) => assertIpcTrusted(event);
 
-  ipcMain.handle('oday:update:check', async () => {
+  ipcMain.handle('oday:update:get-state', (event) => {
+    guard(event);
+    return publicState();
+  });
+
+  ipcMain.handle('oday:update:check', async (event) => {
+    guard(event);
     if (!app.isPackaged) return publicState();
     return runCheck();
   });
 
-  ipcMain.handle('oday:update:sync-server', async () => {
+  ipcMain.handle('oday:update:sync-server', async (event) => {
+    guard(event);
     if (!app.isPackaged) return publicState();
     return runCheck();
   });
 
-  ipcMain.handle('oday:update:install', () => {
+  ipcMain.handle('oday:update:install', (event) => {
+    guard(event);
     if (!app.isPackaged || state.phase !== 'ready') return false;
     log('Install started');
     try {
@@ -95,7 +104,8 @@ export async function setupAutoUpdater(resolveWindow: () => BrowserWindow | null
     }
   });
 
-  ipcMain.handle('oday:update:dismiss', () => {
+  ipcMain.handle('oday:update:dismiss', (event) => {
+    guard(event);
     if (state.phase === 'ready') {
       readyDismissed = true;
       readyVersion = state.version || readyVersion;

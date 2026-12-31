@@ -1,4 +1,5 @@
-import { dialog, ipcMain } from 'electron';
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { assertIpcTrusted } from '../trustedOrigins';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -8,8 +9,13 @@ const OPEN_FILTERS = [
   { name: 'All files', extensions: ['*'] },
 ];
 
+function guard(event: IpcMainInvokeEvent) {
+  assertIpcTrusted(event);
+}
+
 export function registerFilesIpc() {
-  ipcMain.handle('oday:files:open', async () => {
+  ipcMain.handle('oday:files:open', async (event) => {
+    guard(event);
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       filters: OPEN_FILTERS,
@@ -25,7 +31,8 @@ export function registerFilesIpc() {
     };
   });
 
-  ipcMain.handle('oday:files:save', async (_event, payload: { name?: string; data: string; mime?: string }) => {
+  ipcMain.handle('oday:files:save', async (event, payload: { name?: string; data: string; mime?: string }) => {
+    guard(event);
     if (typeof payload?.data !== 'string' || !payload.data) return false;
     const name = path.basename(payload?.name || 'oday-file') || 'oday-file';
     const result = await dialog.showSaveDialog({

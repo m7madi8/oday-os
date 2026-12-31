@@ -1,11 +1,10 @@
-import { net } from 'electron';
+import { app, net } from 'electron';
 import { readStoredKey } from './ipc/store';
+import { normalizeOrigin, readCanonicalUiUrl, stripSlash } from './canonical';
+import { getTrustedOrigins, refreshTrustedOrigins } from './trustedOrigins';
 
-function stripSlash(value: string) {
-  return value.replace(/\/+$/, '');
-}
-
-export function deriveDashboardUrl(apiOrigin: string) {
+function deriveDevDashboardUrl(apiOrigin: string) {
+  if (app.isPackaged) return '';
   const raw = stripSlash(String(apiOrigin || '').trim());
   if (!raw) return '';
   try {
@@ -23,9 +22,11 @@ export function deriveDashboardUrl(apiOrigin: string) {
 export function readConfiguredDashboardUrl() {
   const explicit = stripSlash(readStoredKey('dashboardUrl') || '');
   if (explicit) return explicit;
-  const server = stripSlash(readStoredKey('serverUrl') || '');
-  if (!server) return '';
-  return deriveDashboardUrl(server);
+  if (!app.isPackaged) {
+    const server = stripSlash(readStoredKey('serverUrl') || '');
+    if (server) return deriveDevDashboardUrl(server);
+  }
+  return '';
 }
 
 export async function probeDashboardUrl(origin: string) {
@@ -39,33 +40,33 @@ export async function probeDashboardUrl(origin: string) {
   }
 }
 
+function isStoredDashboardAllowlisted(url: string) {
+  const origin = normalizeOrigin(url);
+  if (!origin) return false;
+  refreshTrustedOrigins();
+  return getTrustedOrigins().has(origin);
+}
+
 export async function resolveRemoteDashboardUrl() {
+  const candidates: string[] = [];
   const configured = readConfiguredDashboardUrl();
-  if (!configured) return null;
-  if (await probeDashboardUrl(configured)) return configured;
+  if (configured && isStoredDashboardAllowlisted(configured)) {
+    candidates.push(configured);
+  }
+  const canonical = stripSlash(readCanonicalUiUrl());
+  if (canonical && !candidates.includes(canonical)) {
+    candidates.push(canonical);
+  }
+
+  for (const candidate of candidates) {
+    if (await probeDashboardUrl(candidate)) {
+      return candidate;
+    }
+  }
   return null;
 }
 
 export function allowedRemoteOrigins() {
-  const origins = new Set<string>();
-  const configured = readConfiguredDashboardUrl();
-  if (configured) {
-    try {
-      origins.add(new URL(configured).origin);
-    } catch {
-      /* ignore */
-    }
-  }
-  const server = stripSlash(readStoredKey('serverUrl') || '');
-  if (server) {
-    try {
-      const api = new URL(server.includes('://') ? server : `http://${server}`);
-      origins.add(api.origin);
-      const derived = deriveDashboardUrl(api.origin);
-      if (derived) origins.add(new URL(derived).origin);
-    } catch {
-      /* ignore */
-    }
-  }
-  return origins;
+  refreshTrustedOrigins();
+  return getTrustedOrigins();
 }

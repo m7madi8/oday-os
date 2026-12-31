@@ -1,6 +1,7 @@
 import { app, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { assertIpcTrusted } from '../trustedOrigins';
 import { isAllowedKey, planStorage, readStoredValue } from './vaultCodec';
 
 type Vault = Record<string, string>;
@@ -41,14 +42,13 @@ function decryptValue(payload: string) {
   return safeStorage.decryptString(Buffer.from(payload, 'base64'));
 }
 
-function trustedSender(event: IpcMainInvokeEvent) {
-  const url = event.senderFrame?.url || '';
-  return (
-    url.startsWith('oday://') ||
-    url.startsWith('file://') ||
-    url.startsWith('http://') ||
-    url.startsWith('https://')
-  );
+function ipcAllowed(event: IpcMainInvokeEvent) {
+  try {
+    assertIpcTrusted(event);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function purge(vault: Vault, key: string) {
@@ -86,17 +86,17 @@ function writeStoredKey(key: string, value: string) {
 
 export function registerStoreIpc() {
   ipcMain.handle('oday:store:get', (event, key: string) => {
-    if (!trustedSender(event) || typeof key !== 'string') return null;
+    if (!ipcAllowed(event) || typeof key !== 'string') return null;
     return readStoredKey(key);
   });
 
   ipcMain.handle('oday:store:set', (event, key: string, value: string) => {
-    if (!trustedSender(event) || typeof key !== 'string' || typeof value !== 'string') return false;
+    if (!ipcAllowed(event) || typeof key !== 'string' || typeof value !== 'string') return false;
     return writeStoredKey(key, value);
   });
 
   ipcMain.handle('oday:store:delete', (event, key: string) => {
-    if (!trustedSender(event) || typeof key !== 'string' || !isAllowedKey(key)) return false;
+    if (!ipcAllowed(event) || typeof key !== 'string' || !isAllowedKey(key)) return false;
     const vault = readVault();
     delete vault[key];
     writeVault(vault);

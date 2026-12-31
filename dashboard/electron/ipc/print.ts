@@ -1,4 +1,5 @@
-import { BrowserWindow, ipcMain, shell } from 'electron';
+import { BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { assertIpcTrusted } from '../trustedOrigins';
 import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,8 +14,13 @@ function pdfInTemp(name: string | undefined) {
   return filePath;
 }
 
+function guard(event: IpcMainInvokeEvent) {
+  assertIpcTrusted(event);
+}
+
 export function registerPrintIpc() {
-  ipcMain.handle('oday:print:pdf', async (_event, payload: { data: string; name?: string }) => {
+  ipcMain.handle('oday:print:pdf', async (event, payload: { data: string; name?: string }) => {
+    guard(event);
     if (typeof payload?.data !== 'string' || !payload.data) return false;
     const filePath = pdfInTemp(payload.name);
     await writeFile(filePath, Buffer.from(payload.data, 'base64'));
@@ -34,7 +40,8 @@ export function registerPrintIpc() {
     return true;
   });
 
-  ipcMain.handle('oday:print:open', async (_event, payload: { data: string; name?: string }) => {
+  ipcMain.handle('oday:print:open', async (event, payload: { data: string; name?: string }) => {
+    guard(event);
     if (typeof payload?.data !== 'string' || !payload.data) return false;
     const filePath = pdfInTemp(payload.name);
     await writeFile(filePath, Buffer.from(payload.data, 'base64'));

@@ -6,9 +6,11 @@ export type OtaSyncResult = {
   pendingReload: boolean;
 };
 
-const FOREGROUND_RECHECK_MS = 5 * 60 * 1000;
+const FOREGROUND_RECHECK_MS = 6 * 60 * 60 * 1000;
 
-/** Download a compatible OTA bundle from Expo (not an app-store install). */
+/**
+ * Native shell updates only (Expo Updates). Vercel UI refreshes via WebView + ui-deploy.json.
+ */
 export async function syncOtaUpdate(): Promise<OtaSyncResult> {
   if (__DEV__ || Platform.OS === 'web') {
     return { fetched: false, pendingReload: false };
@@ -36,23 +38,20 @@ export async function applyPendingOtaUpdate(): Promise<void> {
   try {
     await Updates.reloadAsync();
   } catch {
-    // ignore — user keeps current bundle
+    // ignore
   }
 }
 
 export type ListenForOtaUpdatesOptions = {
-  /** When true (default), restart the app as soon as the OTA bundle is downloaded. */
   autoReload?: boolean;
 };
 
 export function listenForOtaUpdates(options: ListenForOtaUpdatesOptions = {}) {
-  const { autoReload = true } = options;
+  const { autoReload = false } = options;
 
   const handleResult = (result: OtaSyncResult) => {
-    if (!result.pendingReload) return;
-    if (autoReload) {
-      void applyPendingOtaUpdate();
-    }
+    if (!result.pendingReload || !autoReload) return;
+    void applyPendingOtaUpdate();
   };
 
   void syncOtaUpdate().then(handleResult);

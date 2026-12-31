@@ -2,7 +2,7 @@
   "expo": {
     "name": "ODAY OS",
     "slug": "oday-os",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "odayos",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.odayos.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "label": "ODAY OS",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
@@ -82,7 +82,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/7fee98e8-cfdc-49cc-8b8e-9ef6d9cd6af7",
-      "checkAutomatically": "ON_LOAD",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
       "fallbackToCacheTimeout": 0
     }
   }

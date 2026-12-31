@@ -1,4 +1,5 @@
-import { dialog, ipcMain } from 'electron';
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { assertIpcTrusted } from '../trustedOrigins';
 import { access, constants, mkdir, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -23,8 +24,13 @@ async function validateWritable(folder: string, minBytes = 50_000_000) {
   }
 }
 
+function guard(event: IpcMainInvokeEvent) {
+  assertIpcTrusted(event);
+}
+
 export function registerBackupIpc() {
-  ipcMain.handle('oday:backup:pick-folder', async () => {
+  ipcMain.handle('oday:backup:pick-folder', async (event) => {
+    guard(event);
     const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
     if (result.canceled || !result.filePaths[0]) return null;
     const folder = normalizePath(result.filePaths[0]);
@@ -33,7 +39,8 @@ export function registerBackupIpc() {
     return { path: folder, label: path.basename(folder) };
   });
 
-  ipcMain.handle('oday:backup:test-folder', async (_event, folderPath: string) => {
+  ipcMain.handle('oday:backup:test-folder', async (event, folderPath: string) => {
+    guard(event);
     const folder = normalizePath(folderPath);
     if (!folder) throw new Error('مسار غير صالح');
     await validateWritable(folder);
@@ -42,7 +49,8 @@ export function registerBackupIpc() {
 
   ipcMain.handle(
     'oday:backup:write-file',
-    async (_event, payload: { folder: string; name: string; data: string }) => {
+    async (event, payload: { folder: string; name: string; data: string }) => {
+      guard(event);
       const folder = normalizePath(payload.folder);
       if (!folder || !payload.name) throw new Error('invalid_payload');
       await validateWritable(folder);

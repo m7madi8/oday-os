@@ -1,7 +1,7 @@
 {
   "name": "oday-os",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.6",
   "repository": {
     "type": "git",
     "url": "https://github.com/m7madi8/oday-os.git"
@@ -16,7 +16,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "desktop:dev": "cross-env ODAY_DESKTOP=1 vite --host 0.0.0.0 --port 5173",
-    "desktop:dist": "cross-env ODAY_DESKTOP=1 CSC_IDENTITY_AUTO_DISCOVERY=false vite build && electron-builder --win nsis --publish never",
+    "desktop:dist": "cross-env ODAY_DESKTOP=1 ODAY_CANONICAL_UI_URL=https://oday-os-two.vercel.app CSC_IDENTITY_AUTO_DISCOVERY=false vite build && electron-builder --win nsis --publish never",
     "desktop:build": "npm run desktop:dist",
     "desktop:release": "cross-env ODAY_DESKTOP=1 CSC_IDENTITY_AUTO_DISCOVERY=false vite build && electron-builder --win nsis --publish always",
     "desktop:build:mac": "cross-env ODAY_DESKTOP=1 vite build && electron-builder --mac dmg --publish never",

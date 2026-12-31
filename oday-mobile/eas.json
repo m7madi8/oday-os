@@ -30,7 +30,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_APP_ENV": "production"
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_CANONICAL_UI_URL": "https://oday-os-two.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://oday-os-production.up.railway.app"
       },
       "channel": "production"
     }

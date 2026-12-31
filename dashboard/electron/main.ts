@@ -2,7 +2,9 @@ import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, net, protocol
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { allowBundledUiFallback } from './canonical';
 import { applyWindowSecurity, hardenSession } from './security';
+import { assertIpcTrusted, refreshTrustedOrigins, setAllowBundledAppOrigin, setDevServerUrl } from './trustedOrigins';
 import { registerStoreIpc } from './ipc/store';
 import { registerFilesIpc } from './ipc/files';
 import { registerBackupIpc } from './ipc/backup';
@@ -71,8 +73,11 @@ function registerAppProtocol() {
   });
 }
 
+const OFFLINE_URL = 'oday://offline/index.html';
+
 async function loadWindowUrl(win: BrowserWindow) {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  refreshTrustedOrigins();
   if (devServerUrl) {
     await win.loadURL(devServerUrl);
     return 'dev';
@@ -83,6 +88,12 @@ async function loadWindowUrl(win: BrowserWindow) {
       await win.loadURL(remote);
       return 'remote';
     }
+    if (allowBundledUiFallback()) {
+      await win.loadURL('oday://index.html');
+      return 'bundled';
+    }
+    await win.loadURL(OFFLINE_URL);
+    return 'offline';
   }
   await win.loadURL('oday://index.html');
   return 'bundled';
@@ -123,6 +134,8 @@ function createWindow() {
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  setDevServerUrl(devServerUrl || '');
+  setAllowBundledAppOrigin(allowBundledUiFallback() || !app.isPackaged);
   applyWindowSecurity(win, devServerUrl, remoteOrigins);
   mainWindow = win;
   if (icon) win.setIcon(icon);
@@ -173,25 +186,33 @@ app.whenReady().then(async () => {
   registerNotifyIpc();
   registerPrintIpc();
 
-  ipcMain.handle('oday:window:minimize', () => currentWindow()?.minimize());
-  ipcMain.handle('oday:window:maximize', () => {
+  const windowIpc = (event: import('electron').IpcMainInvokeEvent, fn: () => unknown) => {
+    assertIpcTrusted(event, { allowOfflineBridge: true });
+    return fn();
+  };
+
+  ipcMain.handle('oday:window:minimize', (event) => windowIpc(event, () => currentWindow()?.minimize()));
+  ipcMain.handle('oday:window:maximize', (event) => windowIpc(event, () => {
     const win = currentWindow();
     if (!win) return false;
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
     return win.isMaximized();
-  });
-  ipcMain.handle('oday:window:close', () => currentWindow()?.close());
-  ipcMain.handle('oday:window:isMaximized', () => Boolean(currentWindow()?.isMaximized()));
-  ipcMain.handle('oday:window:fullscreen', () => {
+  }));
+  ipcMain.handle('oday:window:close', (event) => windowIpc(event, () => currentWindow()?.close()));
+  ipcMain.handle('oday:window:isMaximized', (event) =>
+    windowIpc(event, () => Boolean(currentWindow()?.isMaximized())),
+  );
+  ipcMain.handle('oday:window:fullscreen', (event) => windowIpc(event, () => {
     const win = currentWindow();
     if (!win) return false;
     win.setFullScreen(!win.isFullScreen());
     return win.isFullScreen();
-  });
-  ipcMain.handle('oday:app:platform', () => process.platform);
+  }));
+  ipcMain.handle('oday:app:platform', (event) => windowIpc(event, () => process.platform));
 
-  ipcMain.handle('oday:ui:reload', async () => {
+  ipcMain.handle('oday:ui:reload', async (event) => {
+    assertIpcTrusted(event, { allowOfflineBridge: true });
     const win = currentWindow();
     if (!win || win.isDestroyed()) return { mode: 'none' };
     const mode = await loadWindowUrl(win);
