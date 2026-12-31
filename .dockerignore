@@ -1,6 +1,11 @@
 .git
 .github
+.composer
+vendor
 node_modules
+storage/app
+public/build
+public/hot
 package.json
 package-lock.json
 dashboard

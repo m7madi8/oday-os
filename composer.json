@@ -225,8 +225,7 @@
         "allow-plugins": {
             "php-http/discovery": true,
             "wikimedia/composer-merge-plugin": true
-        },
-        "cafile": "d:\\completed\\Oday-system\\cacert.pem"
+        }
     },
     "repositories": [
         {
