@@ -6,7 +6,7 @@ import { PRODUCTION_CANONICAL_UI_URL } from '../../lib/canonicalUrls';
 import { detectVisitorPlatform } from '../../lib/releases/detectPlatform';
 import { fetchReleaseManifest } from '../../lib/releases/fetchReleases';
 import { formatFileSize } from '../../lib/releases/format';
-import { FONT_BODY, FONT_HEAD, FONT_SERIF } from '../../theme';
+import { FONT_BODY, FONT_HEAD } from '../../theme';
 import './DownloadCenter.css';
 
 const MOBILE_SHOT = '/download/app-mobile.png';
@@ -121,6 +121,26 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
   );
 }
 
+function ReleaseSummary({ manifest, loading }) {
+  if (loading || !manifest) return null;
+  const parts = [];
+  const win = manifest.platforms?.windows;
+  const and = manifest.platforms?.android;
+  if (win) {
+    parts.push(`Windows ${win.version} · ${formatFileSize(win.sizeBytes)}`);
+  }
+  if (and) {
+    parts.push(`Android ${and.version} · ${formatFileSize(and.sizeBytes)}`);
+  }
+  if (!parts.length) return null;
+  return (
+    <p className="dc-release-summary">
+      {parts.join(' — ')}
+      {manifest.source === 'fallback' ? ' · بيانات مخزّنة مؤقتًا' : ''}
+    </p>
+  );
+}
+
 export function DownloadCenter() {
   const { revealed, delayMs } = useStaggerReveal();
   const recommended = useMemo(() => detectVisitorPlatform(), []);
@@ -184,54 +204,15 @@ export function DownloadCenter() {
       style={{ fontFamily: FONT_BODY, '--dc-stagger': `${delayMs}ms` }}
     >
       <header className="dc-header">
-        <a href="/" className="dc-header__brand" aria-label="ODAY OS — العودة لتسجيل الدخول">
+        <div className="dc-header__brand" aria-hidden="false">
           <BrandLogo variant="lockup" onDark decorative className="dc-header__logo" />
-        </a>
-        <nav className="dc-header__nav" aria-label="اختصارات">
-          <a href="/">تسجيل الدخول</a>
-        </nav>
+        </div>
       </header>
 
       <main className="dc-main">
-        <section className="dc-hero" aria-labelledby="dc-hero-title">
-          <div className="dc-hero__copy">
-            <p className="dc-eyebrow">ODAY OS · التوزيع الرسمي</p>
-            <h1 id="dc-hero-title" className="dc-hero__title" style={{ fontFamily: FONT_HEAD }}>
-              نظامك. أينما كنت.
-            </h1>
-            <p className="dc-hero__lead" style={{ fontFamily: FONT_SERIF }}>
-              مساحة عمل واحدة، على جميع أجهزتك.
-            </p>
+        <h1 className="dc-sr-only">تحميل ODAY OS</h1>
 
-            <div className="dc-hero__actions">
-              <MagneticButton
-                variant="primary"
-                href={!loading ? primaryHref : undefined}
-                disabled={loading && !manifest}
-                rel="noopener noreferrer"
-                {...(!isPrimaryDownload ? { target: '_blank' } : {})}
-              >
-                {loading ? 'جارِ التحميل…' : primaryLabel}
-              </MagneticButton>
-              <MagneticButton
-                variant="secondary"
-                href={manifest?.platforms?.web?.url || SHELL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                فتح تطبيق الويب
-              </MagneticButton>
-            </div>
-
-            {manifest?.platforms?.windows && !loading ? (
-              <p className="dc-hero__footnote">
-                Windows {manifest.platforms.windows.version} ·{' '}
-                {formatFileSize(manifest.platforms.windows.sizeBytes)} · HTTPS
-                {manifest.source === 'fallback' ? ' · بيانات مخزّنة مؤقتًا' : ''}
-              </p>
-            ) : null}
-          </div>
-
+        <section className="dc-showcase" aria-label="معاينة الواجهة">
           <div className="dc-hero__devices" aria-hidden="true">
             <div className="dc-device dc-device--desktop">
               <div className="dc-device__chrome">
@@ -263,15 +244,35 @@ export function DownloadCenter() {
               </div>
             </div>
           </div>
+
+          <div className="dc-hero__controls">
+            <div className="dc-hero__actions">
+              <MagneticButton
+                variant="primary"
+                href={!loading ? primaryHref : undefined}
+                disabled={loading && !manifest}
+                rel="noopener noreferrer"
+                {...(!isPrimaryDownload ? { target: '_blank' } : {})}
+              >
+                {loading ? 'جارِ التحميل…' : primaryLabel}
+              </MagneticButton>
+              <MagneticButton
+                variant="secondary"
+                href={manifest?.platforms?.web?.url || SHELL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                فتح تطبيق الويب
+              </MagneticButton>
+            </div>
+            <ReleaseSummary manifest={manifest} loading={loading} />
+          </div>
         </section>
 
         <section className="dc-platforms" aria-labelledby="dc-platforms-title">
           <h2 id="dc-platforms-title" className="dc-section-title" style={{ fontFamily: FONT_HEAD }}>
-            اختر منصتك
+            المنصات
           </h2>
-          <p className="dc-section-lead">
-            جميع الخيارات ظاهرة — نُبرز ما يناسب جهازك دون إخفاء الباقي.
-          </p>
           <div className="dc-platforms__grid">
             <PlatformCard
               id="windows"
@@ -290,49 +291,10 @@ export function DownloadCenter() {
             <PlatformCard id="web" recommended={recommended} manifest={manifest} loading={loading} error={error} />
           </div>
         </section>
-
-        <section className="dc-trust" aria-labelledby="dc-trust-title">
-          <h2 id="dc-trust-title" className="dc-section-title" style={{ fontFamily: FONT_HEAD }}>
-            التثبيت والثقة
-          </h2>
-          <div className="dc-trust__grid">
-            <article>
-              <h3>تنزيل آمن</h3>
-              <p>ملفات المثبّت تُنزَّل عبر HTTPS مباشرة من GitHub Releases للمستودع العام m7madi8/oday-os.</p>
-            </article>
-            <article>
-              <h3>بيانات المكتب</h3>
-              <p>البيانات المركزية للمكتب تبقى على خادم Laravel — التطبيق يتصل بحسابك بعد تسجيل الدخول.</p>
-            </article>
-            <article>
-              <h3>تحديثات الواجهة</h3>
-              <p>نسخة الويب وسطح المكتب تستهلك الواجهة المنشورة على Vercel؛ تحديثات سطح المكتب عبر المثبّت الرسمي.</p>
-            </article>
-            <article>
-              <h3>Windows</h3>
-              <p>
-                شغّل ODAY-OS-Setup.exe واتبع خطوات المعالج. يتطلب Windows 64-bit وحسابًا مصرّحًا على خادم المكتب.
-              </p>
-            </article>
-            <article>
-              <h3>Android</h3>
-              <p>
-                عند توفر APK رسمي، فعّل «التثبيت من هذا المصدر» ثم افتح الملف المنزّل. لا نعرض iOS حتى يتوفر توزيع
-                إنتاجي مدعوم.
-              </p>
-            </article>
-            <article>
-              <h3>المصادقة</h3>
-              <p>جميع المنصات تتطلب اسم مستخدم وكلمة مرور (ورمز تحقق عند تفعيله) كما في شاشة تسجيل الدخول.</p>
-            </article>
-          </div>
-        </section>
       </main>
 
       <footer className="dc-footer">
         <p>
-          <a href="/">العودة لتسجيل الدخول</a>
-          <span aria-hidden="true"> · </span>
           <a
             href="https://github.com/m7madi8/oday-os/releases"
             target="_blank"
