@@ -1,3 +1,19 @@
+/* Main app locks body scroll; download is a long public page. */
+html.dc-scroll,
+html.dc-scroll body,
+html.dc-scroll #root {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+}
+
+html.dc-scroll body {
+  background: var(--black-950);
+}
+
 .dc {
   --dc-bg: var(--black-950);
   --dc-paper: var(--paper-50);
@@ -6,9 +22,11 @@
   --dc-accent: var(--paper-100);
   --dc-phone-overlap-ratio: 0.12;
   min-height: 100dvh;
+  min-height: 100svh;
   background: var(--dc-bg);
   color: var(--dc-paper);
   overflow-x: hidden;
+  overflow-y: visible;
   display: flex;
   flex-direction: column;
 }
@@ -46,11 +64,11 @@
 }
 
 .dc-main {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 0 clamp(1.25rem, 4vw, 3rem) 2.5rem;
+  justify-content: flex-start;
+  padding: 0 clamp(1.25rem, 4vw, 3rem) max(2.5rem, env(safe-area-inset-bottom));
   width: 100%;
   max-width: 1120px;
   margin-inline: auto;
@@ -312,6 +330,10 @@
 }
 
 @media (min-width: 900px) {
+  .dc-main {
+    justify-content: center;
+  }
+
   .dc-device--desktop {
     width: 500px;
   }

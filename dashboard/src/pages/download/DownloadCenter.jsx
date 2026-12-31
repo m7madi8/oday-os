@@ -118,11 +118,16 @@ export function DownloadCenter() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    document.documentElement.lang = 'ar';
-    document.documentElement.dir = 'rtl';
+    const html = document.documentElement;
+    html.lang = 'ar';
+    html.dir = 'rtl';
+    html.classList.add('dc-scroll');
+
     const prevTitle = document.title;
     document.title = 'تحميل ODAY OS';
+
     return () => {
+      html.classList.remove('dc-scroll');
       document.title = prevTitle;
     };
   }, []);
