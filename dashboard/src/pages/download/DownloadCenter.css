@@ -296,26 +296,6 @@
   opacity: 0.7;
 }
 
-.dc-footer {
-  padding: 1.25rem clamp(1.25rem, 4vw, 3rem) 1.75rem;
-  border-top: 1px solid var(--dc-line);
-  color: var(--warm-500);
-  font-size: 0.85rem;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.dc-footer a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.dc-footer a:hover,
-.dc-footer a:focus-visible {
-  color: var(--dc-paper);
-}
-
 @media (min-width: 640px) {
   .dc-hero__devices {
     min-height: clamp(240px, 34vw, 340px);

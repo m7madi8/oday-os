@@ -210,18 +210,6 @@ export function DownloadCenter() {
           </div>
         </section>
       </main>
-
-      <footer className="dc-footer">
-        <p>
-          <a
-            href="https://github.com/m7madi8/oday-os/releases"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            سجل الإصدارات على GitHub
-          </a>
-        </p>
-      </footer>
     </div>
   );
 }
