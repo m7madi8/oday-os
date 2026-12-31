@@ -1,5 +1,6 @@
 const WIN_EXE = /^ODAY-OS-Setup\.exe$/i;
 const ANDROID_APK = /\.apk$/i;
+const ANDROID_VERSION_IN_NAME = /ODAY-OS-(\d+\.\d+\.\d+)/i;
 
 /**
  * @param {string} tag
@@ -8,6 +9,17 @@ const ANDROID_APK = /\.apk$/i;
 export function versionFromTag(tag) {
   const raw = String(tag || '').trim();
   return raw.startsWith('v') ? raw.slice(1) : raw;
+}
+
+/**
+ * Prefer the semantic version embedded in official APK names.
+ * @param {string} fileName
+ * @param {string} tag
+ */
+export function androidVersionFromAsset(fileName, tag) {
+  const match = String(fileName || '').match(ANDROID_VERSION_IN_NAME);
+  if (match?.[1]) return match[1];
+  return versionFromTag(tag);
 }
 
 /**
@@ -20,9 +32,10 @@ export function parseGithubReleases(releases) {
   /** @type {import('./types.js').AndroidRelease | null} */
   let android = null;
 
-  const sorted = [...(releases || [])].filter((r) => r && !r.draft && !r.prerelease);
+  const stable = [...(releases || [])].filter((r) => r && !r.draft && !r.prerelease);
+  const forAndroid = [...(releases || [])].filter((r) => r && !r.draft);
 
-  for (const release of sorted) {
+  for (const release of stable) {
     const assets = release.assets || [];
     if (!windows) {
       const exe = assets.find((a) => WIN_EXE.test(a.name) && a.state === 'uploaded');
@@ -39,23 +52,26 @@ export function parseGithubReleases(releases) {
         };
       }
     }
-    if (!android) {
-      const apk = assets.find(
-        (a) => ANDROID_APK.test(a.name) && a.state === 'uploaded' && !/debug/i.test(a.name),
-      );
-      if (apk?.browser_download_url) {
-        android = {
-          version: versionFromTag(release.tag_name),
-          tag: release.tag_name,
-          fileName: apk.name,
-          downloadUrl: apk.browser_download_url,
-          sizeBytes: apk.size,
-          publishedAt: release.published_at || release.created_at,
-          releasePageUrl: release.html_url,
-        };
-      }
+    if (windows) break;
+  }
+
+  for (const release of forAndroid) {
+    const assets = release.assets || [];
+    const apk = assets.find(
+      (a) => ANDROID_APK.test(a.name) && a.state === 'uploaded' && !/debug/i.test(a.name),
+    );
+    if (apk?.browser_download_url) {
+      android = {
+        version: androidVersionFromAsset(apk.name, release.tag_name),
+        tag: release.tag_name,
+        fileName: apk.name,
+        downloadUrl: apk.browser_download_url,
+        sizeBytes: apk.size,
+        publishedAt: release.published_at || release.created_at,
+        releasePageUrl: release.html_url,
+      };
+      break;
     }
-    if (windows && android) break;
   }
 
   return { windows, android };

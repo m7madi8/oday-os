@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  androidVersionFromAsset,
   parseGithubReleases,
   versionFromTag,
 } from '../../../../shared/releases/parseGithubReleases.js';
@@ -58,6 +59,45 @@ describe('parseGithubReleases', () => {
     expect(manifest.windows?.downloadUrl).toContain('setup.exe');
     expect(manifest.android?.version).toBe('1.0.0-mobile');
     expect(manifest.android?.fileName).toBe('ODAY-OS.apk');
+  });
+
+  it('reads Android semver from APK filename and allows prerelease-only mobile drops', () => {
+    expect(androidVersionFromAsset('ODAY-OS-1.1.0-production.apk', 'v9.9.9')).toBe('1.1.0');
+    const manifest = parseGithubReleases([
+      {
+        tag_name: 'v1.0.6',
+        draft: false,
+        prerelease: false,
+        published_at: '2026-12-31T19:00:00Z',
+        html_url: 'https://example.com/v1.0.6',
+        assets: [
+          {
+            name: 'ODAY-OS-Setup.exe',
+            browser_download_url: 'https://example.com/setup.exe',
+            size: 85316616,
+            state: 'uploaded',
+          },
+        ],
+      },
+      {
+        tag_name: 'v1.1.0',
+        draft: false,
+        prerelease: true,
+        published_at: '2026-12-31T20:00:00Z',
+        html_url: 'https://example.com/v1.1.0',
+        assets: [
+          {
+            name: 'ODAY-OS-1.1.0-production.apk',
+            browser_download_url: 'https://example.com/app.apk',
+            size: 114117011,
+            state: 'uploaded',
+          },
+        ],
+      },
+    ]);
+    expect(manifest.windows?.version).toBe('1.0.6');
+    expect(manifest.android?.version).toBe('1.1.0');
+    expect(manifest.android?.fileName).toBe('ODAY-OS-1.1.0-production.apk');
   });
 
   it('returns null android when no apk asset exists', () => {
