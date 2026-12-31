@@ -1,0 +1,37 @@
+# Local-only: build with host vendor/ (see scripts/verify-docker-build.ps1). Not used on Railway.
+FROM composer:2 AS composer-bin
+
+FROM php:8.3-fpm-bookworm
+COPY --from=composer-bin /usr/bin/composer /usr/local/bin/composer
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    COMPOSER_CAFILE=/etc/ssl/certs/ca-certificates.crt \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    COMPOSER_ALLOW_SUPERUSER=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    nginx supervisor chromium ca-certificates git unzip \
+    libcurl4-openssl-dev libzip-dev libpng-dev libfreetype6-dev libjpeg62-turbo-dev \
+    libicu-dev libonig-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" bcmath curl gd intl mbstring pdo_mysql zip \
+    && rm -rf /var/lib/apt/lists/* \
+    && update-ca-certificates
+
+WORKDIR /var/www/html
+COPY deploy/railway/php/99-oday.ini /usr/local/etc/php/conf.d/99-oday.ini
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts \
+    && composer check-platform-reqs --no-dev --no-interaction
+RUN cp deploy/railway/nginx/oday.conf /etc/nginx/sites-available/default \
+    && cp deploy/railway/php/oday-fpm.conf /usr/local/etc/php-fpm.d/zz-oday.conf \
+    && cp deploy/railway/supervisor/oday.conf /etc/supervisor/conf.d/oday.conf
+RUN chmod +x deploy/railway/init-storage.sh deploy/railway/start.sh \
+    deploy/railway/docker/verify-php-extensions.sh \
+    && mkdir -p /var/log/supervisor /run/php storage bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
+EXPOSE 8080
+CMD ["/var/www/html/deploy/railway/start.sh"]

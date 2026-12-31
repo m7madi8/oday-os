@@ -10,8 +10,7 @@ if (-not (Test-Path (Join-Path $Root 'vendor\autoload.php'))) {
 Copy-Item $ignorePath $backup -Force
 try {
     (Get-Content $ignorePath) | Where-Object { $_ -ne 'vendor' } | Set-Content $ignorePath
-    docker build -f (Join-Path $Root 'deploy\railway\Dockerfile') `
-        --target local-verify `
+    docker build -f (Join-Path $Root 'deploy\railway\Dockerfile.local-verify') `
         -t oday-os-api:test `
         $Root
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

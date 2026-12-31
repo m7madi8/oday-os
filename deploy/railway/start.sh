@@ -15,6 +15,7 @@ if [[ "${ODAY_RUN_MIGRATIONS_ON_BOOT:-false}" == "true" ]]; then
 fi
 
 if [[ -f .env ]] || [[ -n "${APP_KEY:-}" ]]; then
+  php artisan package:discover --ansi || true
   php artisan config:cache || true
   php artisan route:cache || true
   php artisan view:cache || true
