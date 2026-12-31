@@ -21,7 +21,7 @@ class ConcurrentChequeClearTest extends TestCase
     /**
      * Spawned by this test as separate PHP processes (not optional).
      */
-    private const WORKER_RELATIVE_PATH = 'tests/artifacts/concurrent_cheque_clear_worker.php';
+    private const WORKER_RELATIVE_PATH = 'deploy/qa/concurrent_cheque_clear_worker.php';
 
     protected function setUp(): void
     {

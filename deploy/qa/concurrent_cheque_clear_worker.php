@@ -1,15 +1,9 @@
-<?php
-
+﻿<?php
 /**
  * Child process for ConcurrentChequeClearTest.
  *
- * Boots the application and POSTs a cheque clear transition. Two workers run together
- * so clearing genuinely contends on the same cheque row.
- *
  * usage: php concurrent_cheque_clear_worker.php <cheque_hash> <api_token> <api_secret> <status_out_file>
  */
-
-declare(strict_types=1);
 
 use App\Models\OdayCheque;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
@@ -25,20 +19,8 @@ if (! is_dir($root)) {
 chdir($root);
 
 foreach ([
-    'APP_KEY',
-    'APP_ENV',
-    'DB_CONNECTION',
-    'DB_HOST',
-    'DB_PORT',
-    'DB_DATABASE',
-    'DB_USERNAME',
-    'DB_PASSWORD',
-    'DB_HOST3',
-    'DB_PORT3',
-    'DB_DATABASE3',
-    'DB_USERNAME3',
-    'DB_PASSWORD3',
-    'ODAY_QA_AUDIT',
+    'APP_KEY', 'APP_ENV', 'DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
+    'DB_HOST3', 'DB_PORT3', 'DB_DATABASE3', 'DB_USERNAME3', 'DB_PASSWORD3', 'ODAY_QA_AUDIT',
 ] as $key) {
     $value = getenv($key);
     if ($value !== false) {

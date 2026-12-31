@@ -33,10 +33,12 @@
 /**
  * @typedef {object} AndroidRelease
  * @property {string} version
+ * @property {number} [versionCode]
  * @property {string} tag
  * @property {string} fileName
  * @property {string} downloadUrl
  * @property {number} sizeBytes
+ * @property {string} [sha256]
  * @property {string} [publishedAt]
  * @property {string} [releasePageUrl]
  */

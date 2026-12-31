@@ -2,7 +2,7 @@
   "expo": {
     "name": "ODAY OS",
     "slug": "oday-os",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "odayos",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.odayos.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "label": "ODAY OS",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

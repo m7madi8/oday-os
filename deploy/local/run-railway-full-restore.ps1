@@ -1,6 +1,9 @@
 ﻿# Full MySQL + storage restore drill — isolated Docker on 127.0.0.1:3308 only.
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
+if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+    $PSNativeCommandUseErrorActionPreference = $false
+}
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Sql = Join-Path $Root 'storage\exports\railway-backups\production-20261231.sql'
 $Tar = Join-Path $Root 'storage\exports\railway-backups\storage-20261231.tar.gz'
@@ -27,7 +30,8 @@ if (-not (docker inspect -f '{{.State.Running}}' oday-railway-drill-mysql 2>$nul
     } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $deadline)
 }
 
-docker exec oday-railway-drill-mysql mysql -uroot -p$rootPw -e "DROP DATABASE IF EXISTS $db; CREATE DATABASE $db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>$null | Out-Null
+cmd /c "docker exec oday-railway-drill-mysql mysql -uroot -p$rootPw -e `"DROP DATABASE IF EXISTS $db; CREATE DATABASE $db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`" 2>nul"
+if ($LASTEXITCODE -ne 0) { throw 'QA MySQL recreate failed' }
 docker cp $Sql oday-railway-drill-mysql:/tmp/oday-production.sql | Out-Null
 docker exec oday-railway-drill-mysql sh -c "mysql -uroot -p$rootPw $db < /tmp/oday-production.sql" 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'SQL import failed' }

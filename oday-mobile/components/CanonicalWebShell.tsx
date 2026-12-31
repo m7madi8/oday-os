@@ -8,6 +8,7 @@ import * as FileSystem from 'expo-file-system';
 import { getShellUiUrl, allowedNavigationOrigin, handleExternalUrl } from '@/lib/webShellPolicy';
 import { appStage } from '@/lib/serverPolicy';
 import { listenForShellUiRefresh } from '@/lib/mobileUiDeploy';
+import { ApkUpdateBanner } from '@/components/ApkUpdateBanner';
 import { C } from '@/theme';
 
 export function CanonicalWebShell() {
@@ -80,6 +81,7 @@ export function CanonicalWebShell() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <ApkUpdateBanner />
       {loadError ? (
         <View style={styles.errorBar}>
           <Text style={styles.errorBody}>تعذر تحميل الواجهة. اسحب للتحديث أو أعد فتح التطبيق.</Text>

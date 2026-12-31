@@ -1,6 +1,7 @@
 const WIN_EXE = /^ODAY-OS-Setup\.exe$/i;
 const ANDROID_APK = /\.apk$/i;
 const ANDROID_VERSION_IN_NAME = /ODAY-OS-(\d+\.\d+\.\d+)/i;
+const ANDROID_VC_IN_NAME = /-vc(\d+)(?:-|\.)/i;
 
 /**
  * @param {string} tag
@@ -61,8 +62,17 @@ export function parseGithubReleases(releases) {
       (a) => ANDROID_APK.test(a.name) && a.state === 'uploaded' && !/debug/i.test(a.name),
     );
     if (apk?.browser_download_url) {
+      const vcMatch = apk.name.match(ANDROID_VC_IN_NAME);
+      const body = release.body || '';
+      const bodyVc = body.match(/"versionCode"\s*:\s*(\d+)/);
+      const versionCode = vcMatch?.[1]
+        ? parseInt(vcMatch[1], 10)
+        : bodyVc?.[1]
+          ? parseInt(bodyVc[1], 10)
+          : undefined;
       android = {
         version: androidVersionFromAsset(apk.name, release.tag_name),
+        versionCode,
         tag: release.tag_name,
         fileName: apk.name,
         downloadUrl: apk.browser_download_url,

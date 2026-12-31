@@ -5,7 +5,7 @@ Scripts in this directory are spawned as **separate PHP processes** (see `parall
 | File | Used by |
 |------|---------|
 | `parallel_confirm.php` | Gateway fee parallel confirm tests |
-| `concurrent_cheque_clear_worker.php` | `ConcurrentChequeClearTest` |
+| `deploy/qa/concurrent_cheque_clear_worker.php` | `ConcurrentChequeClearTest` (not under `tests/artifacts/` — blocked on some Windows hosts) |
 
 Override path with `ODAY_CONCURRENT_WORKER` when needed.
 

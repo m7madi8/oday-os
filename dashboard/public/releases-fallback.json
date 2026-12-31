@@ -1,24 +1,25 @@
 {
-  "generatedAt": "2026-12-31T20:17:00.000Z",
+  "generatedAt": "2026-12-31T22:40:00.000Z",
   "platforms": {
     "windows": {
-      "version": "1.0.6",
-      "tag": "v1.0.6",
+      "version": "1.0.7",
+      "tag": "v1.0.7",
       "fileName": "ODAY-OS-Setup.exe",
-      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.0.6/ODAY-OS-Setup.exe",
-      "sizeBytes": 85316616,
+      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.0.7/ODAY-OS-Setup.exe",
+      "sizeBytes": 85745112,
       "architecture": "x64",
-      "publishedAt": "2026-12-31T20:15:00.000Z",
-      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.0.6"
+      "publishedAt": "2026-12-31T22:35:00.000Z",
+      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.0.7"
     },
     "android": {
-      "version": "1.1.0",
-      "tag": "v1.1.0",
-      "fileName": "ODAY-OS-1.1.0-production.apk",
-      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.1.0/ODAY-OS-1.1.0-production.apk",
-      "sizeBytes": 114117011,
-      "publishedAt": "2026-12-31T20:16:00.000Z",
-      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.1.0"
+      "version": "1.2.0",
+      "versionCode": 4,
+      "tag": "v1.2.0",
+      "fileName": "ODAY-OS-1.2.0-vc4-production.apk",
+      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.2.0/ODAY-OS-1.2.0-vc4-production.apk",
+      "sizeBytes": 0,
+      "publishedAt": "2026-12-31T22:40:00.000Z",
+      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.2.0"
     },
     "web": {
       "url": "https://oday-os-two.vercel.app/"
