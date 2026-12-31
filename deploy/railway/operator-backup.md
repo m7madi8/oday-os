@@ -4,12 +4,18 @@ Application company archives are **not** full-database backups. Use operator pro
 
 ## Backup
 
-1. `railway connect MySQL > backup-$(date -u +%Y%m%d).sql` (store encrypted off Railway).
-2. Download storage:
+1. Full dump (private MySQL, store encrypted **off** Railway):
    ```bash
-   railway run -- tar -czf - -C /var/www/html/storage app > storage-app-backup.tar.gz
+   railway connect MySQL --ssh < backup-$(date -u +%Y%m%d).sql
    ```
-3. Store `APP_KEY` and secret variable names in a password manager (not in Git).
+   On Windows, prefer the ephemeral tunnel plus a local `mysqldump` pointed at the printed host/port, or run `mysqldump` from a shell on the **MySQL** service via SSH (do not use `railway run` for backups; it starts a separate container without the production volume).
+2. Download `storage/app` from the **running** app instance:
+   ```bash
+   railway ssh -s oday-os -- tar -czf - -C /var/www/html/storage app > storage-app-backup.tar.gz
+   ```
+3. Store `APP_KEY`, `BACKUP_ENCRYPTION_KEY`, and secret variable **names** in a password manager (not in Git).
+
+**Off-site automation (application layer):** In-app scheduled backups (`oday:backup-run-scheduled`) upload **company-scoped** archives to Google Drive when `drive_enabled` + OAuth are configured, or copy locally when `local_enabled`. They are **not** a substitute for operator `mysqldump` + `storage/app` tarball. Railway does not provide free automatic full-database off-platform backup without your own operator schedule or a paid add-on.
 
 ## Restore drill (clone DB name)
 

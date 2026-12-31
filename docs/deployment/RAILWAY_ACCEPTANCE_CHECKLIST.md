@@ -3,7 +3,7 @@
 Run after deploy with migrated data. **Do not** change Vercel production until you approve cutover.
 
 - [ ] Trial credits visible; spend &lt; $5 during demo ([`deploy/railway/scripts/usage-checklist.md`](../../deploy/railway/scripts/usage-checklist.md))
-- [ ] `smoke-test.sh` passes (health, CORS allow/deny, restore 409)
+- [ ] `smoke-test.sh` passes (health, CORS allow/deny, restore 403 without auth or 409 when authenticated but disabled)
 - [ ] `APP_KEY` matches source; login via `/api/oday/mobile/login`
 - [ ] DB integrity SQL counts match expectations ([`verify-db-integrity.sql`](../../deploy/railway/scripts/verify-db-integrity.sql))
 - [ ] `storage/app` documents open; amounts unchanged vs local sample

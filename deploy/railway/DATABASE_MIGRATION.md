@@ -45,7 +45,7 @@ If CLI import fails:
 ## Verification
 
 ```bash
-railway run --service oday-os-api php artisan migrate:status
+railway ssh -s oday-os -- php artisan migrate:status
 curl -fsS "https://<app>.up.railway.app/api/oday/mobile/health"
 ```
 
