@@ -4,6 +4,11 @@
 vendor
 node_modules
 storage/app
+storage/debugbar
+storage/framework
+bootstrap/cache/packages.php
+bootstrap/cache/services.php
+bootstrap/cache/modules.php
 public/build
 public/hot
 package.json

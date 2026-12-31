@@ -14,7 +14,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 
 # System libs only for extensions not bundled in the official php image.
-# Core/xml/json/dom/libxml/simplexml/openssl/pcntl/xmlreader/xmlwriter are already in php:8.3-fpm.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nginx supervisor chromium \
     libcurl4-openssl-dev \
@@ -40,14 +39,18 @@ WORKDIR /var/www/html
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     COMPOSER_MEMORY_LIMIT=512M
 
-# Production image (Railway builds the last stage in this file). Uses Linux system CA bundle.
+# Production image (last stage = Railway default). Linux system CA only — never Windows paths.
 FROM php-base AS railway-app
 COPY deploy/railway/php/99-oday.ini /usr/local/etc/php/conf.d/99-oday.ini
-RUN test -s /etc/ssl/certs/ca-certificates.crt
+RUN test -s /etc/ssl/certs/ca-certificates.crt \
+    && composer config --global cafile /etc/ssl/certs/ca-certificates.crt
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --optimize-autoloader --no-scripts --no-autoloader
 COPY . .
-RUN composer install --no-dev --no-interaction --optimize-autoloader --no-scripts \
+RUN export COMPOSER_CAFILE=/etc/ssl/certs/ca-certificates.crt \
+    && export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    && export CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    && rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/modules.php \
+    && composer install --no-dev --no-interaction --optimize-autoloader --no-scripts --no-security-blocking \
     && composer dump-autoload --optimize --no-scripts \
     && composer check-platform-reqs --no-dev --no-interaction \
     && rm -rf /root/.composer
@@ -56,7 +59,7 @@ RUN cp deploy/railway/nginx/oday.conf /etc/nginx/sites-available/default \
     && cp deploy/railway/supervisor/oday.conf /etc/supervisor/conf.d/oday.conf
 RUN chmod +x deploy/railway/init-storage.sh deploy/railway/start.sh \
     deploy/railway/docker/verify-php-extensions.sh \
-    && mkdir -p /var/log/supervisor /run/php \
+    && mkdir -p /var/log/supervisor /run/php storage/framework/{cache,sessions,views} bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 EXPOSE 8080
 CMD ["/var/www/html/deploy/railway/start.sh"]
