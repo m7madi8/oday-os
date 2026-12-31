@@ -12,6 +12,7 @@ import { registerShellIpc } from './ipc/shell';
 import { registerNotifyIpc } from './ipc/notify';
 import { registerPrintIpc } from './ipc/print';
 import { setupAutoUpdater } from './updater';
+import { startBackupBackgroundSync } from './backupBackground';
 import { allowedRemoteOrigins, resolveRemoteDashboardUrl } from './uiUrl';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -220,6 +221,7 @@ app.whenReady().then(async () => {
   });
 
   await setupAutoUpdater(() => mainWindow);
+  startBackupBackgroundSync();
   const win = createWindow();
   registerShortcuts(win);
 

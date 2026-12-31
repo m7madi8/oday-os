@@ -20,10 +20,13 @@ npm-debug.log
 yarn-error.log
 local_version.txt
 .env
+deploy/railway/railway-variables.paste.env
+deploy/railway/*.paste.env
 oday-mobile/.env
 storage/app/oday/private/
 oday-mobile/.env.local
 oday-mobile/.expo
+oday-mobile/release/
 .phpunit.result.cache
 _ide_helper.php
 

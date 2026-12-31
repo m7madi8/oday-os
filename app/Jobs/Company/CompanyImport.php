@@ -404,6 +404,7 @@ class CompanyImport implements ShouldQueue
                 $nmo->settings = $_company->settings;
                 $nmo->to_user = $_company->owner();
                 NinjaMailerJob::dispatch($nmo);
+                app(\App\Services\Oday\Backup\CompanyBackupMutationRecorder::class)->touch((int) $this->company->id);
             } catch (\Exception $e) {
                 nlog($e->getMessage());
                 nlog($e->getTraceAsString());

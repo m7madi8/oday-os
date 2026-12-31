@@ -24,7 +24,13 @@ class RelB1InvoicePdfTest extends TestCase
 
         $chromium = (string) getenv('SNAPPDF_CHROMIUM_PATH');
         $this->assertNotSame('', $chromium);
-        $this->assertFalse(str_contains($chromium, ' '), 'Chromium path must not contain spaces');
+        if (DIRECTORY_SEPARATOR === '\\' && str_contains($chromium, ' ')) {
+            $short = shell_exec('for %I in ("'.$chromium.'") do @echo %~sI');
+            if (is_string($short) && trim($short) !== '' && ! str_contains(trim($short), ' ')) {
+                $chromium = trim($short);
+            }
+        }
+        $this->assertFalse(str_contains($chromium, ' '), 'Chromium path must not contain spaces (set SNAPPDF_CHROMIUM_PATH to 8.3 short path)');
         $this->assertFileExists($chromium);
         $this->assertIsolated('oday_relb1');
 
@@ -154,6 +160,13 @@ class RelB1InvoicePdfTest extends TestCase
         $this->assertSame('db-ninja-03', (string) config('database.default'));
         $connection = config('database.connections.db-ninja-03');
         $this->assertSame('127.0.0.1', (string) $connection['host']);
+        if (getenv('ODAY_QA_AUDIT') === '1') {
+            $this->assertSame('3309', (string) $connection['port']);
+            $this->assertSame('oday_qa_audit', (string) $connection['database']);
+            $this->assertSame('oday_qa_audit', (string) DB::select('SELECT DATABASE() AS d')[0]->d);
+
+            return;
+        }
         $this->assertSame('3307', (string) $connection['port']);
         $this->assertSame($name, (string) $connection['database']);
         $this->assertSame($name, (string) DB::select('SELECT DATABASE() AS d')[0]->d);

@@ -9,8 +9,10 @@ use App\Services\Oday\Backup\BackupEngine;
 use App\Services\Oday\Backup\BackupGoogleDriveService;
 use App\Services\Oday\Backup\BackupLocalPathValidator;
 use App\Services\Oday\Backup\BackupRestoreService;
+use App\Services\Oday\Backup\BackupMissedRecoveryTracker;
 use App\Services\Oday\Backup\BackupRestoreUnavailable;
 use App\Services\Oday\Backup\BackupSchedulerService;
+use App\Services\Oday\Backup\CompanyChangeFingerprint;
 use App\Services\Oday\Backup\OdayBackupRequirements;
 use RuntimeException;
 use App\Utils\TruthSource;
@@ -25,6 +27,65 @@ class OdayBackupController extends Controller
     private function companyId(): int
     {
         return (int) app(TruthSource::class)->getCompany()->id;
+    }
+
+    public function changeState(CompanyChangeFingerprint $fingerprints, BackupMissedRecoveryTracker $missed): JsonResponse
+    {
+        $companyId = $this->companyId();
+        $settings = OdayBackupSetting::query()->firstOrCreate(
+            ['company_id' => $companyId],
+            ['timezone' => config('app.timezone', 'UTC'), 'smart_enabled' => (bool) config('oday.backup.smart_enabled_default', true)]
+        );
+
+        $revision = (int) $settings->client_change_revision;
+        $fingerprint = $fingerprints->compute($companyId, $revision);
+        $fingerprints->rememberObserved($companyId, $fingerprint);
+
+        $pendingLocal = OdayBackupRun::query()
+            ->where('company_id', $companyId)
+            ->where('local_status', 'pending_sync')
+            ->count();
+
+        $missedOffline = OdayBackupRun::query()
+            ->where('company_id', $companyId)
+            ->where('local_status', 'missed_offline')
+            ->count();
+
+        $openMissed = array_values(array_filter(
+            $missed->list($companyId),
+            fn ($row) => is_array($row) && empty($row['recovered_at'])
+        ));
+
+        return response()->json([
+            'smart_enabled' => (bool) $settings->smart_enabled,
+            'change_fingerprint' => $fingerprint,
+            'last_backup_fingerprint' => $settings->last_backup_fingerprint,
+            'client_change_revision' => $revision,
+            'intraday_interval_hours' => (int) ($settings->intraday_interval_hours ?: 2),
+            'last_intraday_backup_at' => $settings->last_intraday_backup_at?->toIso8601String(),
+            'last_daily_backup_at' => $settings->last_daily_backup_at?->toIso8601String(),
+            'last_monthly_backup_at' => $settings->last_monthly_backup_at?->toIso8601String(),
+            'pending_local_sync_count' => $pendingLocal,
+            'missed_offline_count' => $missedOffline,
+            'missed_recovery_points' => $openMissed,
+            'local_mode' => $settings->local_mode,
+            'has_local_folder' => (bool) $settings->local_folder_path,
+        ]);
+    }
+
+    public function notifyChange(CompanyChangeFingerprint $fingerprints): JsonResponse
+    {
+        $companyId = $this->companyId();
+        $settings = OdayBackupSetting::query()->firstOrCreate(['company_id' => $companyId]);
+        $revision = $fingerprints->bumpClientRevision($companyId);
+        $settings->client_change_revision = max((int) $settings->client_change_revision, $revision);
+        $settings->change_fingerprint = $fingerprints->compute($companyId, (int) $settings->client_change_revision);
+        $settings->save();
+
+        return response()->json([
+            'client_change_revision' => (int) $settings->client_change_revision,
+            'change_fingerprint' => $settings->change_fingerprint,
+        ]);
     }
 
     public function settingsShow(): JsonResponse
@@ -56,6 +117,11 @@ class OdayBackupController extends Controller
             'timezone' => 'nullable|string|max:64',
             'retention_count_drive' => 'nullable|integer|min:1|max:365',
             'retention_count_local' => 'nullable|integer|min:1|max:365',
+            'smart_enabled' => 'sometimes|boolean',
+            'intraday_interval_hours' => 'nullable|integer|min:1|max:24',
+            'retention_intraday_hours' => 'nullable|integer|min:24|max:168',
+            'retention_daily_count' => 'nullable|integer|min:1|max:365',
+            'retention_monthly_count' => 'nullable|integer|min:1|max:60',
         ]);
 
         try {
@@ -267,6 +333,13 @@ class OdayBackupController extends Controller
             'retention_count_drive' => (int) $settings->retention_count_drive,
             'retention_count_local' => (int) $settings->retention_count_local,
             'last_success_at' => $settings->last_success_at?->toIso8601String(),
+            'smart_enabled' => (bool) $settings->smart_enabled,
+            'intraday_interval_hours' => (int) ($settings->intraday_interval_hours ?: 2),
+            'retention_intraday_hours' => (int) ($settings->retention_intraday_hours ?: 48),
+            'retention_daily_count' => (int) ($settings->retention_daily_count ?: 30),
+            'retention_monthly_count' => (int) ($settings->retention_monthly_count ?: 12),
+            'change_fingerprint' => $settings->change_fingerprint,
+            'last_backup_fingerprint' => $settings->last_backup_fingerprint,
         ];
     }
 
@@ -286,6 +359,7 @@ class OdayBackupController extends Controller
             'drive_error' => $run->drive_error,
             'local_status' => $run->local_status,
             'local_error' => $run->local_error,
+            'retention_tier' => $run->retention_tier,
         ];
     }
 }

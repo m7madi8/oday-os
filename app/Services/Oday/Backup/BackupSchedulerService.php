@@ -10,19 +10,23 @@ use Throwable;
 
 final class BackupSchedulerService
 {
-    public function __construct(private BackupRunner $engine) {}
+    public function __construct(
+        private BackupRunner $engine,
+        private BackupSmartSchedule $smartSchedule,
+    ) {}
 
     public function runDueBackups(): int
     {
         $count = 0;
         OdayBackupSetting::query()->chunkById(50, function ($settings) use (&$count) {
             foreach ($settings as $setting) {
-                if (! $this->isDue($setting)) {
+                $plan = $this->resolvePlan($setting);
+                if ($plan === null) {
                     continue;
                 }
 
                 try {
-                    $this->engine->run((int) $setting->company_id, OdayBackupRun::TYPE_AUTO);
+                    $this->engine->run((int) $setting->company_id, $plan['type'], $plan);
                     $setting->last_scheduled_at = now();
                     $setting->save();
                     $count++;
@@ -40,11 +44,31 @@ final class BackupSchedulerService
 
     public function isDue(OdayBackupSetting $setting): bool
     {
+        return $this->resolvePlan($setting) !== null;
+    }
+
+    /**
+     * @return array{type: string, tier: string, fingerprint: string}|null
+     */
+    private function resolvePlan(OdayBackupSetting $setting): ?array
+    {
         if (BackupScheduleEligibility::scheduledSkipReason($setting) !== null) {
-            return false;
+            return null;
         }
 
-        return $this->matchesScheduleWindow($setting);
+        if ($setting->smart_enabled) {
+            return $this->smartSchedule->nextRun($setting);
+        }
+
+        if ($this->matchesScheduleWindow($setting)) {
+            return [
+                'type' => OdayBackupRun::TYPE_AUTO,
+                'tier' => 'intraday',
+                'fingerprint' => '',
+            ];
+        }
+
+        return null;
     }
 
     public function matchesScheduleWindow(OdayBackupSetting $setting): bool

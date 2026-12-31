@@ -453,11 +453,20 @@ class FinancialMysqlVerificationTest extends TestCase
 
     private function secondConnection(): PDO
     {
+        $connection = config('database.connections.db-ninja-03');
+
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+            $connection['host'],
+            $connection['port'],
+            $connection['database'],
+        );
+
         return new PDO(
-            'mysql:host=127.0.0.1;port=3307;dbname=oday_financial_verification;charset=utf8mb4',
-            'oday_verify',
-            (string) env('DB_PASSWORD'),
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            $dsn,
+            (string) $connection['username'],
+            (string) $connection['password'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
         );
     }
 }

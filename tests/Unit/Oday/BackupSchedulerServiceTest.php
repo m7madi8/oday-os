@@ -5,6 +5,7 @@ namespace Tests\Unit\Oday;
 use App\Models\OdayBackupRun;
 use App\Models\OdayBackupSetting;
 use App\Services\Oday\Backup\BackupRunner;
+use App\Services\Oday\Backup\BackupSmartSchedule;
 use App\Services\Oday\Backup\BackupSchedulerService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -30,6 +31,7 @@ class BackupSchedulerServiceTest extends TestCase
             'time_of_day' => '03:00',
             'timezone' => 'UTC',
             'last_scheduled_at' => null,
+            'smart_enabled' => false,
         ], $overrides));
 
         return $model;
@@ -38,13 +40,13 @@ class BackupSchedulerServiceTest extends TestCase
     private function scheduler(?BackupRunner $runner = null): BackupSchedulerService
     {
         $runner ??= new class implements BackupRunner {
-            public function run(int $companyId, string $type = OdayBackupRun::TYPE_MANUAL): OdayBackupRun
+            public function run(int $companyId, string $type = OdayBackupRun::TYPE_MANUAL, ?array $smartPlan = null): OdayBackupRun
             {
                 throw new \RuntimeException('backup runner should not be invoked');
             }
         };
 
-        return new BackupSchedulerService($runner);
+        return new BackupSchedulerService($runner, app(BackupSmartSchedule::class));
     }
 
     public function test_is_due_false_when_destinations_disabled_even_in_schedule_window(): void

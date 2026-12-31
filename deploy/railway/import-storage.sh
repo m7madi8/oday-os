@@ -22,6 +22,17 @@ if [[ ! -d "${src}" ]]; then
 fi
 
 bash "${ROOT}/deploy/railway/init-storage.sh"
-rsync -a --ignore-existing "${src}/" "${TARGET}/app/"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --ignore-existing "${src}/" "${TARGET}/app/"
+else
+  shopt -s dotglob nullglob
+  for path in "${src}"/*; do
+  [[ -e "${path}" ]] || continue
+  base=$(basename "${path}")
+  if [[ ! -e "${TARGET}/app/${base}" ]]; then
+    cp -a "${path}" "${TARGET}/app/${base}"
+  fi
+  done
+fi
 chown -R www-data:www-data "${TARGET}" 2>/dev/null || true
 echo "Merged storage/app without overwriting existing files."

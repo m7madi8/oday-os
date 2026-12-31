@@ -1144,6 +1144,10 @@ class BaseImport
 
         NinjaMailerJob::dispatch($nmo, true);
 
+        if ($this->company) {
+            app(\App\Services\Oday\Backup\CompanyBackupMutationRecorder::class)->touch((int) $this->company->id);
+        }
+
         /** Debug for import failures */
         if (Ninja::isHosted() && $this->store_import_for_research) {
 

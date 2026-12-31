@@ -160,6 +160,11 @@ export async function api(path, options = {}) {
     throw new ApiError(errorMessage(json, 'تعذر إكمال الطلب', response.status), response.status, json);
   }
 
+  const method = (options.method ?? 'GET').toUpperCase();
+  if (token && method !== 'GET' && method !== 'HEAD' && !String(path).includes('/api/backup/')) {
+    void import('../backup/changeNotify.js').then((mod) => mod.scheduleBackupChangeNotify());
+  }
+
   return json;
 }
 

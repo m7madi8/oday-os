@@ -60,6 +60,15 @@ return [
         'ca_bundle' => env('ODAY_MARKET_CA_BUNDLE', ''),
     ],
     'backup' => [
+        'smart_enabled_default' => filter_var(env('ODAY_BACKUP_SMART_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'intraday_interval_hours' => (int) env('ODAY_BACKUP_INTRADAY_HOURS', 2),
+        'retention_intraday_hours' => (int) env('ODAY_BACKUP_RETENTION_INTRADAY_HOURS', 48),
+        'retention_daily_count' => (int) env('ODAY_BACKUP_RETENTION_DAILY', 30),
+        'retention_monthly_count' => (int) env('ODAY_BACKUP_RETENTION_MONTHLY', 12),
+        // Historical encrypted archives live on the approved Windows folder (desktop sync), not on Railway disk.
+        'windows_primary_history' => filter_var(env('ODAY_BACKUP_WINDOWS_PRIMARY', true), FILTER_VALIDATE_BOOL),
+        'server_staging_max_pending' => (int) env('ODAY_BACKUP_SERVER_STAGING_MAX', 3),
+        'server_staging_ttl_hours' => (int) env('ODAY_BACKUP_SERVER_STAGING_TTL_HOURS', 6),
         'encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
         'cron_secret' => env('CRON_SECRET'),
         'google_redirect_uri' => env(

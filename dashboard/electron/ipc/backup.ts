@@ -1,6 +1,7 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertIpcTrusted } from '../trustedOrigins';
-import { access, constants, mkdir, statfs, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { access, constants, mkdir, rename, statfs, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 function normalizePath(input: string) {
@@ -55,8 +56,16 @@ export function registerBackupIpc() {
       if (!folder || !payload.name) throw new Error('invalid_payload');
       await validateWritable(folder);
       const target = path.join(folder, path.basename(payload.name));
-      await writeFile(target, Buffer.from(payload.data, 'base64'));
-      return { ok: true, path: target };
+      const part = `${target}.part`;
+      const body = Buffer.from(payload.data, 'base64');
+      await writeFile(part, body);
+      const digest = createHash('sha256').update(body).digest('hex');
+      if (payload.checksum && payload.checksum !== digest) {
+        await unlink(part).catch(() => undefined);
+        throw new Error('checksum_mismatch');
+      }
+      await rename(part, target);
+      return { ok: true, path: target, checksum_sha256: digest };
     },
   );
 }

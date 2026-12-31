@@ -52,6 +52,14 @@ export function markBackupLocalSynced(id, checksum) {
   return api(`/api/backup/runs/${id}/local-synced`, { method: 'POST', body: { checksum } });
 }
 
+export function fetchBackupChangeState() {
+  return api('/api/backup/change-state');
+}
+
+export function notifyBackupChange() {
+  return api('/api/backup/notify-change', { method: 'POST', body: {} });
+}
+
 export function restoreBackupRun() {
   return Promise.reject(new Error('استعادة النسخة غير متاحة حالياً.'));
 }

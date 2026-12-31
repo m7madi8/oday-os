@@ -11,6 +11,8 @@ class OdayBackupRun extends BaseModel
 
     public const TYPE_AUTO = 'auto';
     public const TYPE_MANUAL = 'manual';
+    public const TYPE_DAILY = 'daily';
+    public const TYPE_MONTHLY = 'monthly';
 
     protected $table = 'backup_runs';
 
@@ -19,6 +21,8 @@ class OdayBackupRun extends BaseModel
         'seq',
         'file_name',
         'type',
+        'retention_tier',
+        'change_fingerprint',
         'archive_scope',
         'started_at',
         'finished_at',

@@ -11,6 +11,7 @@ import {
   disconnectBackupGoogle,
   downloadBackupRun,
   fetchBackupRuns,
+  fetchBackupChangeState,
   fetchBackupSettings,
   markBackupLocalSynced,
   retryBackupRun,
@@ -23,6 +24,8 @@ import {
   supportsDirectoryPicker,
   syncPendingLocalBackups,
 } from '../../lib/backup/localSync';
+import { syncDesktopLocalBackups } from '../../lib/backup/desktopLocalSync';
+import { onApiOnline } from '../../lib/api/client';
 
 function StatusChip({ ok, label }) {
   const color = ok ? C.emerald : C.burgundy;
@@ -52,9 +55,18 @@ export function BackupPanel() {
     refetchInterval: (q) => (q.state.data?.runs?.some((r) => r.status === 'running') ? 4000 : false),
   });
 
+  const changeQuery = useQuery({
+    queryKey: ['backup-change-state'],
+    queryFn: fetchBackupChangeState,
+    enabled: apiReady,
+    refetchInterval: desktop ? 120_000 : false,
+  });
+
   const settings = settingsQuery.data?.settings;
   const googleConnected = Boolean(settingsQuery.data?.google_connected);
   const runs = runsQuery.data?.runs || [];
+  const missedRecovery = changeQuery.data?.missed_recovery_points || [];
+  const pendingSyncCount = changeQuery.data?.pending_local_sync_count ?? 0;
 
   const [busy, setBusy] = useState('');
 
@@ -66,7 +78,10 @@ export function BackupPanel() {
   const syncLocal = useCallback(async () => {
     if (!apiReady) return;
     try {
-      const result = await syncPendingLocalBackups(runs, (id, checksum) => markBackupLocalSynced(id, checksum));
+      const result =
+        desktop && settings?.local_mode === 'desktop' && settings?.local_folder_path
+          ? await syncDesktopLocalBackups(runs, settings.local_folder_path)
+          : await syncPendingLocalBackups(runs, (id, checksum) => markBackupLocalSynced(id, checksum));
       if (result.synced > 0) {
         showToast(`تمت مزامنة ${result.synced} نسخة محلياً`, 'ok');
         await queryClient.invalidateQueries({ queryKey: ['backup-runs'] });
@@ -74,14 +89,20 @@ export function BackupPanel() {
     } catch (error) {
       showToast(error.message || 'تعذر المزامنة المحلية', 'error');
     }
-  }, [apiReady, runs, queryClient]);
+  }, [apiReady, runs, queryClient, desktop, settings?.local_folder_path, settings?.local_mode]);
 
   useEffect(() => {
     if (!apiReady) return undefined;
     syncLocal();
-    const timer = setInterval(syncLocal, 60_000);
-    return () => clearInterval(timer);
-  }, [apiReady, syncLocal]);
+    const timer = setInterval(syncLocal, desktop ? 120_000 : 60_000);
+    const offOnline = onApiOnline((online) => {
+      if (online) syncLocal();
+    });
+    return () => {
+      clearInterval(timer);
+      offOnline();
+    };
+  }, [apiReady, syncLocal, desktop]);
 
   async function chooseLocalFolder() {
     setBusy('local');
@@ -163,6 +184,15 @@ export function BackupPanel() {
       {webNotice ? (
         <p className="text-[12px] rounded-lg p-3" style={{ background: C.card, border: `1px solid ${C.border}`, color: C.inkSoft }}>
           {webNotice}
+        </p>
+      ) : null}
+
+      {desktop && (pendingSyncCount > 0 || missedRecovery.length > 0) ? (
+        <p className="text-[12px] rounded-lg p-3" style={{ background: C.emeraldSoft, border: `1px solid ${C.border}`, color: C.ink }}>
+          {pendingSyncCount > 0 ? `في انتظار التنزيل إلى Windows: ${pendingSyncCount} نسخة. ` : ''}
+          {missedRecovery.length > 0
+            ? `نقاط استرداد فائتة (الجهاز كان مغلقاً): ${missedRecovery.length} — شغّل نسخة يدوية بعد الاتصال.`
+            : null}
         </p>
       ) : null}
 

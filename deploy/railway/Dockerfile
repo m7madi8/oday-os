@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libzip-dev \
     libpng-dev libfreetype6-dev libjpeg62-turbo-dev \
     libicu-dev libonig-dev \
-    git unzip ca-certificates \
+    git unzip rsync ca-certificates \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
       bcmath \

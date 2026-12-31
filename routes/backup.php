@@ -12,6 +12,8 @@ Route::post('api/backup/run-scheduled', [OdayBackupController::class, 'runSchedu
 Route::prefix('api/backup')->middleware(['api', 'throttle:api', 'token_auth', 'locale'])->group(function () {
     Route::get('settings', [OdayBackupController::class, 'settingsShow']);
     Route::get('runs', [OdayBackupController::class, 'runsIndex']);
+    Route::get('change-state', [OdayBackupController::class, 'changeState']);
+    Route::post('notify-change', [OdayBackupController::class, 'notifyChange']);
 });
 
 Route::prefix('api/backup')->middleware(['api', 'throttle:api', 'token_auth', 'locale', 'oday.backup.superuser'])->group(function () {

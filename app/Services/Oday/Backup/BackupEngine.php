@@ -18,7 +18,7 @@ final class BackupEngine implements BackupRunner
         private BackupLocalPathValidator $paths,
     ) {}
 
-    public function run(int $companyId, string $type = OdayBackupRun::TYPE_MANUAL): OdayBackupRun
+    public function run(int $companyId, string $type = OdayBackupRun::TYPE_MANUAL, ?array $smartPlan = null): OdayBackupRun
     {
         OdayBackupRequirements::assertEncryptionConfigured();
 
@@ -28,7 +28,7 @@ final class BackupEngine implements BackupRunner
         }
 
         try {
-            return $this->execute($companyId, $type);
+            return $this->execute($companyId, $type, $smartPlan);
         } finally {
             $lock->release();
         }
@@ -57,7 +57,7 @@ final class BackupEngine implements BackupRunner
         return $run->fresh();
     }
 
-    private function execute(int $companyId, string $type): OdayBackupRun
+    private function execute(int $companyId, string $type, ?array $smartPlan = null): OdayBackupRun
     {
         $settings = OdayBackupSetting::query()->firstOrCreate(
             ['company_id' => $companyId],
@@ -75,11 +75,15 @@ final class BackupEngine implements BackupRunner
             $type === OdayBackupRun::TYPE_AUTO ? 'auto' : 'manual'
         );
 
+        $tier = is_array($smartPlan) ? (string) ($smartPlan['tier'] ?? '') : '';
+        $changeFingerprint = is_array($smartPlan) ? (string) ($smartPlan['fingerprint'] ?? '') : '';
+
         $run = OdayBackupRun::query()->create([
             'company_id' => $companyId,
             'seq' => $seq,
             'file_name' => $fileName,
             'type' => $type,
+            'retention_tier' => $tier !== '' ? $tier : null,
             'archive_scope' => 'company',
             'started_at' => now(),
             'status' => OdayBackupRun::STATUS_RUNNING,
@@ -103,6 +107,7 @@ final class BackupEngine implements BackupRunner
 
             $checksum = hash_file('sha256', $artifactPath) ?: '';
             $run->checksum_sha256 = $checksum;
+            $run->change_fingerprint = $changeFingerprint !== '' ? $changeFingerprint : null;
             $run->size_bytes = File::size($artifactPath);
             $run->storage_path = $artifactPath;
             $run->save();
@@ -114,8 +119,13 @@ final class BackupEngine implements BackupRunner
                 $this->attemptLocal($run, $settings, $artifactPath);
             }
 
-            $this->finalizeRun($run, $settings);
-            $this->applyRetention($companyId, $settings);
+            $this->finalizeRun($run, $settings, $smartPlan);
+            if ($settings->smart_enabled) {
+                app(BackupTieredRetention::class)->apply($companyId, $settings);
+            } else {
+                $this->applyRetention($companyId, $settings);
+            }
+            app(BackupServerStagingPolicy::class)->afterBackupRun($settings, $run->fresh());
 
             return $run->fresh();
         } catch (\Throwable $e) {
@@ -216,7 +226,7 @@ final class BackupEngine implements BackupRunner
         }
     }
 
-    private function finalizeRun(OdayBackupRun $run, ?OdayBackupSetting $settings): void
+    private function finalizeRun(OdayBackupRun $run, ?OdayBackupSetting $settings, ?array $smartPlan = null): void
     {
         $driveFail = $run->drive_status === 'failed';
         $localFail = $run->local_status === 'failed';
@@ -231,6 +241,21 @@ final class BackupEngine implements BackupRunner
 
         if (in_array($run->status, [OdayBackupRun::STATUS_SUCCESS, OdayBackupRun::STATUS_PARTIAL], true) && $settings) {
             $settings->last_success_at = now();
+            if (is_array($smartPlan)) {
+                $fp = (string) ($smartPlan['fingerprint'] ?? '');
+                if ($fp !== '') {
+                    $settings->change_fingerprint = $fp;
+                    $settings->last_backup_fingerprint = $fp;
+                }
+                $tier = (string) ($smartPlan['tier'] ?? '');
+                if ($tier === 'intraday' || $run->type === OdayBackupRun::TYPE_AUTO) {
+                    $settings->last_intraday_backup_at = now();
+                } elseif ($tier === 'daily' || $run->type === OdayBackupRun::TYPE_DAILY) {
+                    $settings->last_daily_backup_at = now();
+                } elseif ($tier === 'monthly' || $run->type === OdayBackupRun::TYPE_MONTHLY) {
+                    $settings->last_monthly_backup_at = now();
+                }
+            }
             $settings->save();
         }
 
@@ -313,6 +338,11 @@ final class BackupEngine implements BackupRunner
             $run->status = OdayBackupRun::STATUS_SUCCESS;
         }
         $run->save();
+
+        $settings = OdayBackupSetting::query()->where('company_id', $run->company_id)->first();
+        if ($settings) {
+            app(BackupServerStagingPolicy::class)->afterLocalSynced($settings, $run);
+        }
 
         return $run;
     }
