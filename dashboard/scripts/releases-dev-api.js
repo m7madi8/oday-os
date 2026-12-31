@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseInstallerSizeFromLatestYml } from '../shared/releases/latestYml.js';
 import { parseGithubReleases } from '../shared/releases/parseGithubReleases.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,19 @@ export function releasesDevApiPlugin() {
           if (!response.ok) throw new Error(String(response.status));
           const releases = await response.json();
           const platforms = parseGithubReleases(releases);
+          if (platforms.windows?.tag) {
+            const release = releases.find((r) => r.tag_name === platforms.windows.tag);
+            const ymlAsset = release?.assets?.find((a) => a.name === 'latest.yml');
+            if (ymlAsset?.browser_download_url) {
+              try {
+                const yml = await fetch(ymlAsset.browser_download_url).then((r) => r.text());
+                const size = parseInstallerSizeFromLatestYml(yml);
+                if (size) platforms.windows.sizeBytes = size;
+              } catch {
+                /* ignore */
+              }
+            }
+          }
           res.end(
             JSON.stringify({
               fetchedAt: new Date().toISOString(),

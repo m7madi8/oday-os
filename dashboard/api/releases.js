@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseInstallerSizeFromLatestYml } from '../shared/releases/latestYml.js';
 import { parseGithubReleases } from '../shared/releases/parseGithubReleases.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -57,6 +58,7 @@ async function fetchFromGithub() {
 
   const releases = await response.json();
   const platforms = parseGithubReleases(releases);
+  await enrichWindowsInstallerSize(platforms, releases);
   return {
     fetchedAt: new Date().toISOString(),
     source: 'github',
@@ -65,6 +67,25 @@ async function fetchFromGithub() {
       web: { url: WEB_APP_URL },
     },
   };
+}
+
+/**
+ * GitHub asset metadata size can diverge from updater metadata; prefer latest.yml.
+ * @param {import('../shared/releases/types.js').ReleaseManifest['platforms']} platforms
+ * @param {import('../shared/releases/types.js').GithubRelease[]} releases
+ */
+async function enrichWindowsInstallerSize(platforms, releases) {
+  if (!platforms?.windows?.tag) return;
+  const release = releases.find((r) => r.tag_name === platforms.windows.tag);
+  const ymlAsset = release?.assets?.find((a) => a.name === 'latest.yml');
+  if (!ymlAsset?.browser_download_url) return;
+  try {
+    const yml = await fetch(ymlAsset.browser_download_url).then((r) => r.text());
+    const size = parseInstallerSizeFromLatestYml(yml);
+    if (size) platforms.windows.sizeBytes = size;
+  } catch {
+    /* keep GitHub asset size */
+  }
 }
 
 /**
