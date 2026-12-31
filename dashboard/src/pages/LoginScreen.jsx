@@ -26,6 +26,7 @@ const copy = {
     showPassword: 'إظهار كلمة المرور',
     hidePassword: 'إخفاء كلمة المرور',
     footer: 'خاص ومحمي',
+    downloadApp: 'تحميل التطبيق',
     serverLabel: 'عنوان الخادم',
     serverPlaceholder: 'http://127.0.0.1:8000',
   },
@@ -50,6 +51,7 @@ const copy = {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     footer: 'Private and secured',
+    downloadApp: 'Download the app',
     serverLabel: 'Server address',
     serverPlaceholder: 'http://127.0.0.1:8000',
   },
@@ -269,7 +271,15 @@ export default function LoginScreen({
               ) : null}
             </form>
 
-            <p className="oe-footer">{t.footer}</p>
+            <p className="oe-footer">
+              <a className="oe-download-link" href="/download">
+                {t.downloadApp}
+              </a>
+              <span className="oe-footer-sep" aria-hidden="true">
+                ·
+              </span>
+              <span>{t.footer}</span>
+            </p>
           </div>
         </div>
       </div>

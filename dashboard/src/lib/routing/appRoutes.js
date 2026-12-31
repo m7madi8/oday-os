@@ -123,3 +123,9 @@ export function pageIdFromPath(path) {
   const match = Object.entries(PAGE_PATHS).find(([, value]) => value === normalized);
   return match ? match[0] : null;
 }
+
+/** @param {string} path */
+export function isPublicDownloadPath(path) {
+  const normalized = (path || '/').split('?')[0].replace(/\/+$/, '') || '/';
+  return normalized === '/download';
+}

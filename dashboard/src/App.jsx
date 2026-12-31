@@ -39,12 +39,14 @@ import { UpdateListener } from './components/UpdateListener';
 import { showToast } from './lib/toast';
 import {
   getAppPath,
+  isPublicDownloadPath,
   navigateApp,
   pageIdFromPath,
   parseChequeRoute,
   pathForPage,
   subscribeAppRoute,
 } from './lib/routing/appRoutes';
+import { DownloadCenter } from './pages/download/DownloadCenter';
 
 const devChequePreview = import.meta.env.DEV
   && typeof window !== 'undefined'
@@ -67,6 +69,7 @@ export default function App() {
   const [officeReady, setOfficeReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle');
   const [dataEpoch, setDataEpoch] = useState(0);
+  const [routePath, setRoutePath] = useState(() => getAppPath());
   const saveTimer = useRef(null);
   const skipOfficeSave = useRef(true);
   const navGroups = useMemo(() => filterNavGroups(NAV_GROUPS, session?.user), [session]);
@@ -160,6 +163,12 @@ export default function App() {
   }, [office, officeReady, session]);
 
   useEffect(() => {
+    return subscribeAppRoute((nextPath) => {
+      setRoutePath(nextPath || getAppPath());
+    });
+  }, []);
+
+  useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape') {
         setMenuOpen(false);
@@ -242,6 +251,10 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
   }, [office.language]);
+
+  if (isPublicDownloadPath(routePath)) {
+    return <DownloadCenter />;
+  }
 
   if (!authReady) {
     return (

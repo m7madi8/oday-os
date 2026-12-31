@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenNavItems, NAV_GROUPS } from '../navigation';
 import { filterNavGroups } from '../permissions';
-import { pageIdFromPath, pathForPage } from '../routing/appRoutes';
+import { isPublicDownloadPath, pageIdFromPath, pathForPage } from '../routing/appRoutes';
 
 describe('existing navigation', () => {
   it('exposes the cheque and document pages that already exist', () => {
@@ -21,6 +21,12 @@ describe('existing navigation', () => {
     expect(ids).toContain('documents');
     expect(ids).not.toContain('checks');
     expect(ids).not.toContain('reports');
+  });
+
+  it('detects the public download route', () => {
+    expect(isPublicDownloadPath('/download')).toBe(true);
+    expect(isPublicDownloadPath('/download/')).toBe(true);
+    expect(isPublicDownloadPath('/')).toBe(false);
   });
 
   it('restores an existing page from its path', () => {

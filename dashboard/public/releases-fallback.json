@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-31T18:00:00.000Z",
+  "platforms": {
+    "windows": {
+      "version": "1.0.5",
+      "tag": "v1.0.5",
+      "fileName": "ODAY-OS-Setup.exe",
+      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.0.5/ODAY-OS-Setup.exe",
+      "sizeBytes": 85238101,
+      "architecture": "x64",
+      "publishedAt": "2026-12-02T18:54:07Z",
+      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.0.5"
+    },
+    "android": null,
+    "web": {
+      "url": "https://oday-os-two.vercel.app/"
+    }
+  }
+}
