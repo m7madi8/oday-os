@@ -4,6 +4,7 @@
   --dc-muted: var(--warm-300);
   --dc-line: color-mix(in srgb, var(--line-800) 88%, transparent);
   --dc-accent: var(--paper-100);
+  --dc-phone-overlap-ratio: 0.12;
   min-height: 100dvh;
   background: var(--dc-bg);
   color: var(--dc-paper);
@@ -34,13 +35,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem clamp(1.25rem, 4vw, 3rem);
+  padding: 0.85rem clamp(1.25rem, 4vw, 3rem);
   border-bottom: 1px solid var(--dc-line);
   flex-shrink: 0;
 }
 
 .dc-header__logo {
-  width: clamp(7rem, 14vw, 9rem);
+  width: clamp(5.25rem, 10vw, 7rem);
   height: auto;
 }
 
@@ -60,25 +61,33 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.25rem, 3vw, 2rem);
-  padding: clamp(0.75rem, 2vw, 1.5rem) 0 clamp(1.5rem, 3vw, 2.5rem);
+  padding: clamp(0.5rem, 2vw, 1rem) 0 clamp(1.25rem, 3vw, 2rem);
 }
 
 .dc-hero__devices {
-  position: relative;
-  width: min(100%, 620px);
-  height: clamp(210px, 52vw, 340px);
+  width: min(100%, 700px);
   margin-inline: auto;
-  perspective: 1400px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: clamp(200px, 48vw, 320px);
+}
+
+.dc-device-cluster {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 100%;
 }
 
 .dc-device {
-  position: absolute;
+  position: relative;
   border-radius: 14px;
   background: var(--black-900);
   border: 1px solid var(--dc-line);
   overflow: hidden;
   opacity: 0;
+  flex-shrink: 0;
   transition:
     opacity 0.9s var(--ease),
     transform 0.9s var(--ease);
@@ -86,37 +95,33 @@
 
 .is-revealed .dc-device--desktop {
   opacity: 1;
-  transform: translate(-50%, -50%);
+  transform: none;
   transition-delay: calc(var(--dc-stagger) * 2);
 }
 
 .is-revealed .dc-device--phone {
   opacity: 1;
-  transform: translate(0, 0);
+  transform: none;
   transition-delay: calc(var(--dc-stagger) * 4);
 }
 
 .dc-device--desktop {
-  left: 46%;
-  top: 52%;
-  width: min(88%, 500px);
+  width: min(72vw, 480px);
   aspect-ratio: 16 / 10;
-  transform: translate(-50%, -48%) scale(0.98);
+  z-index: 1;
   box-shadow:
     0 28px 64px rgba(0, 0, 0, 0.55),
     0 8px 24px rgba(0, 0, 0, 0.35);
-  z-index: 1;
 }
 
 .dc-device--phone {
-  width: clamp(108px, 26vw, 138px);
+  --dc-phone-w: clamp(100px, 22vw, 132px);
+  width: var(--dc-phone-w);
   aspect-ratio: 9 / 19.5;
-  inset-inline-end: 2%;
-  bottom: 4%;
+  margin-inline-start: calc(var(--dc-phone-w) * var(--dc-phone-overlap-ratio) * -1);
   border-radius: 22px;
   padding: 6px;
   z-index: 2;
-  transform: translateY(8px) scale(0.98);
   box-shadow:
     0 20px 48px rgba(0, 0, 0, 0.6),
     0 0 0 1px color-mix(in srgb, var(--paper-50) 8%, transparent);
@@ -173,35 +178,6 @@
   object-fit: cover;
   object-position: top;
   z-index: -1;
-}
-
-.dc-hero__controls {
-  width: 100%;
-  max-width: 36rem;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
-}
-
-.is-revealed .dc-hero__controls {
-  opacity: 1;
-  transform: none;
-  transition-delay: calc(var(--dc-stagger) * 3);
-}
-
-.dc-hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  justify-content: center;
-}
-
-.dc-release-summary {
-  margin: 0.85rem 0 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--warm-500);
 }
 
 .dc-btn {
@@ -270,7 +246,7 @@
 }
 
 .dc-platforms {
-  padding: clamp(1.75rem, 4vw, 2.5rem) 0 0.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem) 0 0.5rem;
   border-top: 1px solid var(--dc-line);
   width: 100%;
 }
@@ -286,19 +262,9 @@
   border: 1px solid var(--dc-line);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--graphite) 42%, transparent);
-  transition: border-color 0.25s ease, background 0.25s ease;
-}
-
-.dc-card--recommended {
-  border-color: color-mix(in srgb, var(--paper-50) 35%, var(--dc-line));
-  background: color-mix(in srgb, var(--graphite) 68%, transparent);
 }
 
 .dc-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem 0.75rem;
   margin-bottom: 0.65rem;
 }
 
@@ -306,14 +272,6 @@
   margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
-}
-
-.dc-card__badge {
-  font-size: 0.72rem;
-  color: var(--black-950);
-  background: var(--lime);
-  padding: 0.2rem 0.5rem;
-  border-radius: var(--radius-pill);
 }
 
 .dc-card__meta {
@@ -360,40 +318,27 @@
 
 @media (min-width: 640px) {
   .dc-hero__devices {
-    height: clamp(260px, 38vw, 360px);
-    width: min(100%, 680px);
+    min-height: clamp(240px, 34vw, 340px);
   }
 
   .dc-device--desktop {
-    left: 44%;
-    width: min(82%, 520px);
+    width: min(68vw, 500px);
   }
 
   .dc-device--phone {
-    inset-inline-end: 6%;
-    bottom: 6%;
-    width: clamp(118px, 16vw, 148px);
+    --dc-phone-w: clamp(112px, 14vw, 136px);
+    --dc-phone-overlap-ratio: 0.13;
   }
 }
 
 @media (min-width: 900px) {
-  .dc-showcase {
-    gap: 1.75rem;
-  }
-
-  .dc-hero__devices {
-    height: 340px;
-    max-width: 720px;
-  }
-
   .dc-device--desktop {
-    left: 42%;
-    top: 54%;
+    width: 500px;
   }
 
   .dc-device--phone {
-    inset-inline-end: 10%;
-    bottom: 8%;
+    --dc-phone-w: 132px;
+    --dc-phone-overlap-ratio: 0.14;
   }
 
   .dc-platforms__grid {
@@ -403,9 +348,8 @@
 
 @media (max-width: 380px) {
   .dc-device--phone {
-    inset-inline-end: 0;
-    bottom: 2%;
-    width: 100px;
+    --dc-phone-w: 96px;
+    --dc-phone-overlap-ratio: 0.1;
   }
 
   .dc-btn__inner {
@@ -417,14 +361,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dc-device,
-  .dc-hero__controls,
   .dc-btn {
     transition: none !important;
     transform: none !important;
     opacity: 1 !important;
   }
 
-  .dc-device--desktop {
-    transform: translate(-50%, -50%) !important;
-  }
 }

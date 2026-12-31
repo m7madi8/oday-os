@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrandLogo } from '../../components/BrandLogo';
 import { MagneticButton } from '../../components/download/MagneticButton';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
 import { PRODUCTION_CANONICAL_UI_URL } from '../../lib/canonicalUrls';
-import { detectVisitorPlatform } from '../../lib/releases/detectPlatform';
 import { fetchReleaseManifest } from '../../lib/releases/fetchReleases';
 import { formatFileSize } from '../../lib/releases/format';
 import { FONT_BODY, FONT_HEAD } from '../../theme';
@@ -21,10 +20,9 @@ function platformLabel(id) {
 }
 
 /**
- * @param {{ recommended: import('../../lib/releases/detectPlatform').PlatformId, manifest: import('../../../shared/releases/types.js').ReleaseManifest | null, loading: boolean, error: string }} props
+ * @param {{ id: 'windows' | 'android' | 'web', manifest: import('../../../shared/releases/types.js').ReleaseManifest | null, loading: boolean, error: string }} props
  */
-function PlatformCard({ id, recommended, manifest, loading, error }) {
-  const isRecommended = recommended === id;
+function PlatformCard({ id, manifest, loading, error }) {
   const windows = manifest?.platforms?.windows;
   const android = manifest?.platforms?.android;
   const web = manifest?.platforms?.web;
@@ -37,7 +35,6 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
   let unavailableReason = '';
 
   if (id === 'windows') {
-    title = 'Windows';
     if (windows) {
       meta = [
         `الإصدار ${windows.version}`,
@@ -51,7 +48,6 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
       unavailableReason = 'لا يتوفر مثبّت Windows في الإصدارات المنشورة حاليًا.';
     }
   } else if (id === 'android') {
-    title = 'Android';
     if (android) {
       meta = [`الإصدار ${android.version}`, formatFileSize(android.sizeBytes)];
       href = android.downloadUrl;
@@ -62,20 +58,14 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
         'سيظهر رابط التثبيت تلقائيًا عند نشر ملف APK موثّق على GitHub Releases.';
     }
   } else {
-    title = 'الويب';
-    meta = ['بدون تثبيت', 'يعمل من المتصفح'];
     href = web?.url || SHELL_URL;
     actionLabel = 'فتح التطبيق';
   }
 
   return (
-    <article
-      className={`dc-card ${isRecommended ? 'dc-card--recommended' : ''} ${unavailable ? 'dc-card--muted' : ''}`}
-      aria-labelledby={`dc-card-title-${id}`}
-    >
+    <article className={`dc-card ${unavailable ? 'dc-card--muted' : ''}`} aria-labelledby={`dc-card-title-${id}`}>
       <div className="dc-card__head">
         <h3 id={`dc-card-title-${id}`}>{title}</h3>
-        {isRecommended ? <span className="dc-card__badge">موصى به لجهازك</span> : null}
       </div>
 
       {loading ? (
@@ -103,7 +93,7 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
       <div className="dc-card__actions">
         {href && !unavailable ? (
           <MagneticButton
-            variant={isRecommended ? 'primary' : 'secondary'}
+            variant="primary"
             href={href}
             {...(id === 'web'
               ? { target: '_blank', rel: 'noopener noreferrer' }
@@ -121,29 +111,8 @@ function PlatformCard({ id, recommended, manifest, loading, error }) {
   );
 }
 
-function ReleaseSummary({ manifest, loading }) {
-  if (loading || !manifest) return null;
-  const parts = [];
-  const win = manifest.platforms?.windows;
-  const and = manifest.platforms?.android;
-  if (win) {
-    parts.push(`Windows ${win.version} · ${formatFileSize(win.sizeBytes)}`);
-  }
-  if (and) {
-    parts.push(`Android ${and.version} · ${formatFileSize(and.sizeBytes)}`);
-  }
-  if (!parts.length) return null;
-  return (
-    <p className="dc-release-summary">
-      {parts.join(' — ')}
-      {manifest.source === 'fallback' ? ' · بيانات مخزّنة مؤقتًا' : ''}
-    </p>
-  );
-}
-
 export function DownloadCenter() {
   const { revealed, delayMs } = useStaggerReveal();
-  const recommended = useMemo(() => detectVisitorPlatform(), []);
   const [manifest, setManifest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -178,24 +147,6 @@ export function DownloadCenter() {
     };
   }, []);
 
-  const primaryHref = useMemo(() => {
-    if (recommended === 'windows' && manifest?.platforms?.windows?.downloadUrl) {
-      return manifest.platforms.windows.downloadUrl;
-    }
-    if (recommended === 'android' && manifest?.platforms?.android?.downloadUrl) {
-      return manifest.platforms.android.downloadUrl;
-    }
-    return manifest?.platforms?.web?.url || SHELL_URL;
-  }, [manifest, recommended]);
-
-  const primaryLabel = useMemo(() => {
-    if (recommended === 'windows' && manifest?.platforms?.windows) return 'تنزيل لـ Windows';
-    if (recommended === 'android' && manifest?.platforms?.android) return 'تنزيل لـ Android';
-    return 'فتح نسخة الويب';
-  }, [manifest, recommended]);
-
-  const isPrimaryDownload = recommended !== 'web' && Boolean(primaryHref) && primaryHref.includes('github.com');
-
   return (
     <div
       className={`dc ${revealed ? 'is-revealed' : ''}`}
@@ -204,7 +155,7 @@ export function DownloadCenter() {
       style={{ fontFamily: FONT_BODY, '--dc-stagger': `${delayMs}ms` }}
     >
       <header className="dc-header">
-        <div className="dc-header__brand" aria-hidden="false">
+        <div className="dc-header__brand">
           <BrandLogo variant="lockup" onDark decorative className="dc-header__logo" />
         </div>
       </header>
@@ -214,58 +165,37 @@ export function DownloadCenter() {
 
         <section className="dc-showcase" aria-label="معاينة الواجهة">
           <div className="dc-hero__devices" aria-hidden="true">
-            <div className="dc-device dc-device--desktop">
-              <div className="dc-device__chrome">
-                <span />
-                <span />
-                <span />
+            <div className="dc-device-cluster">
+              <div className="dc-device dc-device--desktop">
+                <div className="dc-device__chrome">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <div className="dc-device__screen">
+                  <iframe
+                    src={SHELL_URL}
+                    title=""
+                    tabIndex={-1}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                  <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
+                </div>
               </div>
-              <div className="dc-device__screen">
-                <iframe
-                  src={SHELL_URL}
-                  title=""
-                  tabIndex={-1}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-                <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
+              <div className="dc-device dc-device--phone">
+                <div className="dc-device__screen">
+                  <iframe
+                    src={SHELL_URL}
+                    title=""
+                    tabIndex={-1}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                  <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
+                </div>
               </div>
             </div>
-            <div className="dc-device dc-device--phone">
-              <div className="dc-device__screen">
-                <iframe
-                  src={SHELL_URL}
-                  title=""
-                  tabIndex={-1}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-                <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
-              </div>
-            </div>
-          </div>
-
-          <div className="dc-hero__controls">
-            <div className="dc-hero__actions">
-              <MagneticButton
-                variant="primary"
-                href={!loading ? primaryHref : undefined}
-                disabled={loading && !manifest}
-                rel="noopener noreferrer"
-                {...(!isPrimaryDownload ? { target: '_blank' } : {})}
-              >
-                {loading ? 'جارِ التحميل…' : primaryLabel}
-              </MagneticButton>
-              <MagneticButton
-                variant="secondary"
-                href={manifest?.platforms?.web?.url || SHELL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                فتح تطبيق الويب
-              </MagneticButton>
-            </div>
-            <ReleaseSummary manifest={manifest} loading={loading} />
           </div>
         </section>
 
@@ -274,21 +204,9 @@ export function DownloadCenter() {
             المنصات
           </h2>
           <div className="dc-platforms__grid">
-            <PlatformCard
-              id="windows"
-              recommended={recommended}
-              manifest={manifest}
-              loading={loading}
-              error={error}
-            />
-            <PlatformCard
-              id="android"
-              recommended={recommended}
-              manifest={manifest}
-              loading={loading}
-              error={error}
-            />
-            <PlatformCard id="web" recommended={recommended} manifest={manifest} loading={loading} error={error} />
+            <PlatformCard id="windows" manifest={manifest} loading={loading} error={error} />
+            <PlatformCard id="android" manifest={manifest} loading={loading} error={error} />
+            <PlatformCard id="web" manifest={manifest} loading={loading} error={error} />
           </div>
         </section>
       </main>
