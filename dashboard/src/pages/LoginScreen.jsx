@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Eye, EyeOff, Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import portrait from '../assets/owner-portrait-desktop.webp';
+import portraitDesktopAvif from '../assets/owner-portrait-desktop.avif';
+import portraitDesktopWebp from '../assets/owner-portrait-desktop.webp';
+import portraitMobileAvif from '../assets/owner-portrait-mobile.avif';
+import portraitMobileWebp from '../assets/owner-portrait-mobile.webp';
 import { isDesktop } from '../lib/desktop';
 import './LoginScreen.css';
 
@@ -133,7 +136,37 @@ export default function LoginScreen({
     >
       <div className="oe-grid">
         <div className="oe-visual">
-          <img src={portrait} alt="" />
+          <picture className="oe-visual__picture">
+            <source
+              type="image/avif"
+              media="(max-width: 980px)"
+              srcSet={portraitMobileAvif}
+            />
+            <source
+              type="image/avif"
+              media="(min-width: 981px)"
+              srcSet={portraitDesktopAvif}
+            />
+            <source
+              type="image/webp"
+              media="(max-width: 980px)"
+              srcSet={portraitMobileWebp}
+            />
+            <source
+              type="image/webp"
+              media="(min-width: 981px)"
+              srcSet={portraitDesktopWebp}
+            />
+            <img
+              src={portraitDesktopWebp}
+              alt=""
+              width={520}
+              height={752}
+              decoding="async"
+              fetchPriority="high"
+              sizes="(min-width: 981px) 50vw, 100vw"
+            />
+          </picture>
           <div className="oe-visual-caption">
             <p className="oe-visual-name">عدي أبو ضحى</p>
             <p className="oe-visual-role">{t.ownerRole}</p>
