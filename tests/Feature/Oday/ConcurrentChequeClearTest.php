@@ -16,19 +16,55 @@ class ConcurrentChequeClearTest extends TestCase
     use MakesHash;
     use MockAccountData;
 
+    private string $concurrentReference;
+
+    /**
+     * Spawned by this test as separate PHP processes (not optional).
+     */
+    private const WORKER_RELATIVE_PATH = 'tests/artifacts/concurrent_cheque_clear_worker.php';
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->assertConcurrentWorkerAvailable();
         $this->makeTestData();
+    }
+
+    private function workerScriptPath(): string
+    {
+        $override = getenv('ODAY_CONCURRENT_WORKER');
+        if (is_string($override) && $override !== '') {
+            return $override;
+        }
+
+        return base_path(self::WORKER_RELATIVE_PATH);
+    }
+
+    private function assertConcurrentWorkerAvailable(): void
+    {
+        $path = $this->workerScriptPath();
+        if (! is_file($path)) {
+            $this->fail(
+                'Concurrent cheque clear worker is missing at '.$path.'. '.
+                'Check out '.self::WORKER_RELATIVE_PATH.' from Git or set ODAY_CONCURRENT_WORKER to a readable PHP script. '.
+                'On Windows, security software may block the legacy filename concurrent_clear_worker.php; use concurrent_cheque_clear_worker.php.'
+            );
+        }
+        if (! is_readable($path)) {
+            $this->fail('Concurrent cheque clear worker is not readable: '.$path);
+        }
     }
 
     public function test_two_http_workers_do_not_create_two_payments_for_one_cheque(): void
     {
-        $this->assertSame('oday_financial_verification', DB::connection()->getDatabaseName());
-        $this->assertSame('3307', (string) DB::connection()->getConfig('port'));
+        $dbName = (string) DB::connection()->getDatabaseName();
+        $port = (string) DB::connection()->getConfig('port');
+        $this->assertNotSame('ninja', $dbName, 'Concurrent clear must not run against the local dev database.');
+        $this->assertNotSame('3306', $port, 'Concurrent clear must not run against the local dev MySQL port.');
 
+        $this->concurrentReference = 'CONCURRENT-CLEAR-'.uniqid('', true);
         $cheque = $this->createProcessingCheque();
-        $before = (int) DB::table('payments')->where('transaction_reference', 'CONCURRENT-CLEAR')->count();
+        $before = (int) DB::table('payments')->where('transaction_reference', $this->concurrentReference)->count();
         $left = tempnam(sys_get_temp_dir(), 'oday-clear-a');
         $right = tempnam(sys_get_temp_dir(), 'oday-clear-b');
         $procs = [
@@ -42,7 +78,7 @@ class ConcurrentChequeClearTest extends TestCase
         }
 
         $cheque->refresh();
-        $payments = (int) DB::table('payments')->where('transaction_reference', 'CONCURRENT-CLEAR')->count();
+        $payments = (int) DB::table('payments')->where('transaction_reference', $this->concurrentReference)->count();
 
         $this->assertSame($before + 1, $payments);
         $this->assertNotNull($cheque->payment_id);
@@ -57,7 +93,7 @@ class ConcurrentChequeClearTest extends TestCase
     {
         $created = $this->withHeaders($this->headers())->postJson('/api/v1/cheques', [
             'direction' => 'incoming',
-            'cheque_number' => 'CONCURRENT-CLEAR',
+            'cheque_number' => $this->concurrentReference,
             'amount' => '10.10',
             'currency' => 'ILS',
             'client_id' => $this->client->hashed_id,
@@ -80,7 +116,7 @@ class ConcurrentChequeClearTest extends TestCase
      */
     private function startWorker(string $hash, string $file): array
     {
-        $worker = getenv('ODAY_CONCURRENT_WORKER') ?: base_path('tests/Feature/Oday/concurrent_clear_worker.php');
+        $worker = $this->workerScriptPath();
         $command = [
             PHP_BINARY,
             '-d',
@@ -92,7 +128,32 @@ class ConcurrentChequeClearTest extends TestCase
             $file,
         ];
         $pipes = [];
-        $env = $_ENV;
+        // Windows child processes do not inherit PHPUnit env from $_ENV; pass $_SERVER + explicit QA keys.
+        $env = array_filter(
+            $_SERVER,
+            static fn ($value) => is_string($value) && $value !== '',
+        );
+        foreach ([
+            'APP_KEY',
+            'APP_ENV',
+            'DB_CONNECTION',
+            'DB_HOST',
+            'DB_PORT',
+            'DB_DATABASE',
+            'DB_USERNAME',
+            'DB_PASSWORD',
+            'DB_HOST3',
+            'DB_PORT3',
+            'DB_DATABASE3',
+            'DB_USERNAME3',
+            'DB_PASSWORD3',
+            'ODAY_QA_AUDIT',
+        ] as $key) {
+            $value = getenv($key);
+            if ($value !== false && $value !== '') {
+                $env[$key] = $value;
+            }
+        }
         $env['ODAY_APP_ROOT'] = base_path();
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         $this->assertIsResource($process);
