@@ -17,8 +17,9 @@
       "tag": "v1.2.0",
       "fileName": "ODAY-OS-1.2.0-vc4-production.apk",
       "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.2.0/ODAY-OS-1.2.0-vc4-production.apk",
-      "sizeBytes": 0,
-      "publishedAt": "2026-12-31T22:40:00.000Z",
+      "sizeBytes": 114165259,
+      "sha256": "210ebc48e6d8a793b6cd1371c252011c592d0a05432b387be36a0dee87996215",
+      "publishedAt": "2026-12-31T23:10:00.000Z",
       "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.2.0"
     },
     "web": {
