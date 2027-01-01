@@ -5,6 +5,8 @@ import portraitDesktopWebp from '../assets/owner-portrait-desktop.webp';
 import portraitMobileAvif from '../assets/owner-portrait-mobile.avif';
 import portraitMobileWebp from '../assets/owner-portrait-mobile.webp';
 import { isDesktop } from '../lib/desktop';
+import { isStandaloneDisplay } from '../lib/pwa/displayMode';
+import { revealFocusedField } from '../lib/pwa/viewport';
 import './LoginScreen.css';
 
 const copy = {
@@ -93,6 +95,7 @@ export default function LoginScreen({
   const ArrowIcon = t.dir === 'rtl' ? ArrowLeft : ArrowRight;
   const showServer = typeof onServerUrlChange === 'function';
   const desktop = isDesktop();
+  const standalone = isStandaloneDisplay();
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -193,6 +196,7 @@ export default function LoginScreen({
                       placeholder={t.serverPlaceholder}
                       value={serverUrl}
                       onChange={(e) => onServerUrlChange(e.target.value)}
+                      onFocus={revealFocusedField}
                     />
                   </div>
                 </div>
@@ -212,6 +216,7 @@ export default function LoginScreen({
                     placeholder={t.userPlaceholder}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
+                    onFocus={revealFocusedField}
                     aria-invalid={status === 'error'}
                     required
                   />
@@ -237,6 +242,7 @@ export default function LoginScreen({
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onFocus={revealFocusedField}
                     aria-invalid={status === 'error'}
                     required
                   />
@@ -263,6 +269,7 @@ export default function LoginScreen({
                       placeholder="000000"
                       value={otp}
                       onChange={(e) => onOtpChange?.(e.target.value)}
+                      onFocus={revealFocusedField}
                     />
                   </div>
                 </div>
@@ -305,12 +312,16 @@ export default function LoginScreen({
             </form>
 
             <p className="oe-footer">
-              <a className="oe-download-link" href="/download">
-                {t.downloadApp}
-              </a>
-              <span className="oe-footer-sep" aria-hidden="true">
-                ·
-              </span>
+              {standalone ? null : (
+                <>
+                  <a className="oe-download-link" href="/download">
+                    {t.downloadApp}
+                  </a>
+                  <span className="oe-footer-sep" aria-hidden="true">
+                    ·
+                  </span>
+                </>
+              )}
               <span>{t.footer}</span>
             </p>
           </div>

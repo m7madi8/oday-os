@@ -4302,6 +4302,57 @@ html[data-desktop] #app-sidebar * {
   pointer-events: auto;
 }
 
-html:not([data-desktop]) .os-update-banner {
+html:not([data-desktop]):not([data-standalone]) .os-update-banner {
   display: none;
+}
+
+html[data-standalone] .os-update-banner.os-ui-deploy-banner {
+  display: block;
+  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-ios] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html[data-standalone] body {
+  overscroll-behavior-y: none;
+}
+
+html[data-standalone] .app-sidebar {
+  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+}
+
+html.is-keyboard,
+html.is-keyboard body,
+html.is-keyboard #root {
+  height: var(--vv-height, 100dvh);
+  max-height: var(--vv-height, 100dvh);
+}
+
+html.is-keyboard .h-svh,
+html.is-keyboard .h-dvh {
+  height: var(--vv-height, 100dvh) !important;
+  max-height: var(--vv-height, 100dvh);
+}
+
+html.is-keyboard .os-tabbar-wrap,
+html.is-keyboard .os-bottom-nav {
+  display: none !important;
+}
+
+html.is-keyboard .app-content {
+  padding-bottom: 1.25rem;
+}
+
+html.ios-standalone .app-topbar--mobile {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+@media (max-width: 1023px) {
+  html[data-standalone] .app-content {
+    padding-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
+  }
 }

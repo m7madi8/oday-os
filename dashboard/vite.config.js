@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uiDeployPlugin } from './scripts/vite-ui-deploy-plugin.js';
+import { pwaSwPlugin } from './scripts/vite-pwa-plugin.js';
 import { releasesDevApiPlugin } from './scripts/releases-dev-api.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,7 @@ export default defineConfig(async ({ command, mode }) => {
     process.env.GITHUB_SHA ||
     process.env.ODAY_UI_BUILD_ID ||
     'dev';
-  const plugins = [react(), uiDeployPlugin(), releasesDevApiPlugin()];
+  const plugins = [react(), uiDeployPlugin(), pwaSwPlugin(), releasesDevApiPlugin()];
 
   if (isDesktop) {
     const electron = (await import('vite-plugin-electron/simple')).default;

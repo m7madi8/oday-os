@@ -1,4 +1,5 @@
 import { getDesktop, isDesktop } from '../desktop';
+import { isStandaloneDisplay } from '../pwa/displayMode';
 
 import { isLocalToken as isLocalTokenFromOffice } from './office';
 
@@ -13,16 +14,27 @@ export function isLocalToken(token) {
   return isLocalTokenFromOffice(token);
 }
 
+function webStorage() {
+  return isStandaloneDisplay() ? window.localStorage : window.sessionStorage;
+}
+
 function webGet(key) {
-  return window.sessionStorage.getItem(key);
+  const preferred = webStorage().getItem(key);
+  if (preferred) return preferred;
+  if (isStandaloneDisplay()) return window.sessionStorage.getItem(key);
+  return null;
 }
 
 function webSet(key, value) {
-  window.sessionStorage.setItem(key, value);
+  webStorage().setItem(key, value);
 }
 
-function webClear(key) {
-  window.sessionStorage.removeItem(key);
+function webClearAll() {
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    store.removeItem(TOKEN_KEY);
+    store.removeItem(USER_KEY);
+    store.removeItem(COMPANY_KEY);
+  }
 }
 
 export async function saveSession(payload) {
@@ -91,7 +103,5 @@ export async function clearSession() {
     ]);
     return;
   }
-  webClear(TOKEN_KEY);
-  webClear(USER_KEY);
-  webClear(COMPANY_KEY);
+  webClearAll();
 }

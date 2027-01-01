@@ -419,6 +419,25 @@
     justify-content: flex-start;
   }
 
+  html.ios-standalone .oe-visual-caption {
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  }
+
+  html.is-keyboard .oe-visual {
+    display: none;
+  }
+
+  html.is-keyboard .oe-grid {
+    grid-template-rows: auto;
+  }
+
+  html.is-keyboard .oe-panel {
+    height: 100%;
+    justify-content: flex-start;
+    overflow: auto;
+    padding-bottom: max(0.7rem, env(safe-area-inset-bottom, 0px));
+  }
+
   .oe-panel-inner {
     max-width: none;
   }

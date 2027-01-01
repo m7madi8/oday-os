@@ -51,10 +51,17 @@ export function listenForUiDeployRefresh(onAvailable) {
   };
 
   const interval = window.setInterval(() => void tick(), POLL_MS);
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') void tick();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', onVisible);
   void tick();
 
   return () => {
     stopped = true;
     window.clearInterval(interval);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('pageshow', onVisible);
   };
 }

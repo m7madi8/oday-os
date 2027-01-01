@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BrandLogo } from '../../components/BrandLogo';
 import { MagneticButton } from '../../components/download/MagneticButton';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
 import { PRODUCTION_CANONICAL_UI_URL } from '../../lib/canonicalUrls';
+import { isStandaloneDisplay } from '../../lib/pwa/displayMode';
 import { fetchReleaseManifest } from '../../lib/releases/fetchReleases';
+import { detectVisitorPlatform, orderedPlatforms } from '../../lib/releases/detectPlatform';
 import { formatFileSize } from '../../lib/releases/format';
 import { FONT_BODY, FONT_HEAD } from '../../theme';
+import { IosInstallGuide } from './IosInstallGuide';
 import './DownloadCenter.css';
 
 const MOBILE_SHOT = '/download/app-mobile.png';
@@ -16,16 +19,32 @@ const SHELL_URL =
 function platformLabel(id) {
   if (id === 'windows') return 'Windows';
   if (id === 'android') return 'Android';
+  if (id === 'ios') return 'iPhone و iPad';
   return 'الويب';
 }
 
+function isIosSafari(nav = typeof navigator === 'undefined' ? null : navigator) {
+  if (!nav) return false;
+  const ua = nav.userAgent || '';
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua)) return false;
+  return /Safari/i.test(ua) && !/Chromium|Chrome|Android/i.test(ua);
+}
+
 /**
- * @param {{ id: 'windows' | 'android' | 'web', manifest: import('../../../shared/releases/types.js').ReleaseManifest | null, loading: boolean, error: string }} props
+ * @param {{
+ *   id: 'windows' | 'android' | 'ios' | 'web',
+ *   manifest: import('../../../shared/releases/types.js').ReleaseManifest | null,
+ *   loading: boolean,
+ *   error: string,
+ *   recommended: boolean,
+ * }} props
  */
-function PlatformCard({ id, manifest, loading, error }) {
+function PlatformCard({ id, manifest, loading, error, recommended }) {
   const windows = manifest?.platforms?.windows;
   const android = manifest?.platforms?.android;
   const web = manifest?.platforms?.web;
+  const standalone = isStandaloneDisplay();
+  const [guideOpen, setGuideOpen] = useState(id === 'ios' && recommended && !standalone);
 
   let title = platformLabel(id);
   let meta = [];
@@ -33,6 +52,7 @@ function PlatformCard({ id, manifest, loading, error }) {
   let actionLabel = '';
   let unavailable = false;
   let unavailableReason = '';
+  let onAction = null;
 
   if (id === 'windows') {
     if (windows) {
@@ -57,15 +77,28 @@ function PlatformCard({ id, manifest, loading, error }) {
       unavailableReason =
         'سيظهر رابط التثبيت تلقائيًا عند نشر ملف APK موثّق على GitHub Releases.';
     }
+  } else if (id === 'ios') {
+    meta = ['الواجهة الرسمية', 'يتحدّث تلقائيًا'];
+    if (standalone) {
+      href = '/';
+      actionLabel = 'فتح ODAY OS';
+    } else {
+      actionLabel = 'إضافة إلى الشاشة الرئيسية';
+      onAction = () => setGuideOpen(true);
+    }
   } else {
     href = web?.url || SHELL_URL;
     actionLabel = 'فتح التطبيق';
   }
 
   return (
-    <article className={`dc-card ${unavailable ? 'dc-card--muted' : ''}`} aria-labelledby={`dc-card-title-${id}`}>
+    <article
+      className={`dc-card ${unavailable ? 'dc-card--muted' : ''} ${recommended ? 'dc-card--recommended' : ''}`}
+      aria-labelledby={`dc-card-title-${id}`}
+    >
       <div className="dc-card__head">
         <h3 id={`dc-card-title-${id}`}>{title}</h3>
+        {recommended ? <span className="dc-card__badge">موصى به لجهازك</span> : null}
       </div>
 
       {loading ? (
@@ -84,7 +117,7 @@ function PlatformCard({ id, manifest, loading, error }) {
         </p>
       ) : null}
 
-      {error && id !== 'web' ? (
+      {error && id !== 'web' && id !== 'ios' ? (
         <p className="dc-card__error" role="alert">
           تعذّر تحديث البيانات — جرّب التحديث لاحقًا.
         </p>
@@ -101,12 +134,20 @@ function PlatformCard({ id, manifest, loading, error }) {
           >
             {actionLabel}
           </MagneticButton>
-        ) : (
+        ) : onAction && !unavailable ? (
+          <MagneticButton variant="primary" onClick={onAction}>
+            {actionLabel}
+          </MagneticButton>
+        ) : loading ? null : (
           <MagneticButton variant="secondary" disabled>
             غير متاح الآن
           </MagneticButton>
         )}
       </div>
+
+      {id === 'ios' && guideOpen ? (
+        <IosInstallGuide safariRequired={recommended && !isIosSafari()} />
+      ) : null}
     </article>
   );
 }
@@ -116,6 +157,8 @@ export function DownloadCenter() {
   const [manifest, setManifest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const detected = useMemo(() => detectVisitorPlatform(), []);
+  const platforms = useMemo(() => orderedPlatforms(detected), [detected]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -209,9 +252,16 @@ export function DownloadCenter() {
             المنصات
           </h2>
           <div className="dc-platforms__grid">
-            <PlatformCard id="windows" manifest={manifest} loading={loading} error={error} />
-            <PlatformCard id="android" manifest={manifest} loading={loading} error={error} />
-            <PlatformCard id="web" manifest={manifest} loading={loading} error={error} />
+            {platforms.map((id) => (
+              <PlatformCard
+                key={id}
+                id={id}
+                manifest={manifest}
+                loading={loading}
+                error={error}
+                recommended={id === detected}
+              />
+            ))}
           </div>
         </section>
       </main>

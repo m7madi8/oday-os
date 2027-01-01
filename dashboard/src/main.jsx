@@ -5,8 +5,12 @@ import { AppErrorBoundary } from './components/AppErrorBoundary.jsx';
 import { AppProviders } from './lib/auth/AuthProvider.jsx';
 import './index.css';
 import { initShellBridge } from './lib/shellBridge';
+import { registerPwa } from './lib/pwa/register';
+import { initIosViewport } from './lib/pwa/viewport';
 
 initShellBridge();
+initIosViewport();
+registerPwa();
 
 const isElectron =
   Boolean(window.oday) || /Electron/i.test(navigator.userAgent || '');
