@@ -17,6 +17,7 @@ import { partyColumnLabel } from '../../lib/cheques/chequeMappers';
 import { allowedNextStatuses, isTerminal, requiresReason } from '../../lib/cheques/statusWorkflow';
 import { chequeStatusLabel } from '../../lib/labels';
 import { goToChequeList } from '../../lib/routing/appRoutes';
+import { RecordActionsMenu } from '../records/RecordActionsMenu';
 import { openOrSaveBlob } from '../../lib/files';
 
 export function ChequeDetailView({ chequeId, hidden, mobileFullScreen, onBack }) {
@@ -107,6 +108,13 @@ export function ChequeDetailView({ chequeId, hidden, mobileFullScreen, onBack })
               تعديل
             </GhostButton>
           ) : null}
+          <RecordActionsMenu
+            entity="cheque"
+            record={cheque}
+            onEdit={() => {
+              if (!isTerminal(cheque.status)) setEditing(true);
+            }}
+          />
         </div>
       </header>
 

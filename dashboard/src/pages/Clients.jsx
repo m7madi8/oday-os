@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   LayoutGrid,
@@ -9,7 +9,7 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
-import { createClient, listClients } from '../lib/api/clients';
+import { createClient, listClients, updateClient } from '../lib/api/clients';
 import { listProjects } from '../lib/api/projects';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, YEARS, money } from '../theme';
@@ -20,6 +20,7 @@ import { Sheet } from '../components/ui/Sheet';
 import { ErrorState, GhostButton, LoadingBlock, PrimaryButton } from '../components/ui/Actions';
 import { TextInput } from '../components/settings/Fields';
 import { showToast } from '../lib/toast';
+import { RecordActionsMenu, RecordStatusToggle } from '../components/records/RecordActionsMenu';
 import { openEmail, openWhatsApp } from '../lib/files';
 import {
   CLIENT_SORT_OPTIONS,
@@ -27,6 +28,9 @@ import {
   enrichClientsWithProjects,
   filterAndSortClients,
 } from '../lib/clients/clientFilters';
+import { ClientFileSheet } from '../components/clients/ClientFileSheet';
+import { navigateApp } from '../lib/routing/appRoutes';
+import { pathForClient } from '../lib/routing/entityRoutes';
 
 const ICON = 1.5;
 
@@ -39,7 +43,12 @@ function FilterField({ label, children }) {
   );
 }
 
-export function Clients({ hidden, onNavigate }) {
+export function Clients({
+  hidden,
+  onNavigate,
+  clientDetailId = null,
+  onClientDetailClose,
+}) {
   const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -47,13 +56,20 @@ export function Clients({ hidden, onNavigate }) {
   const [sort, setSort] = useState('projects');
   const [view, setView] = useState('rows');
   const [open, setOpen] = useState(false);
+  const [fileClientId, setFileClientId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [recordStatus, setRecordStatus] = useState('active');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
 
   const query = useQuery({
-    queryKey: keys.clients('all-list'),
-    queryFn: () => listClients({ per_page: 200 }),
+    queryKey: keys.clients(`all-list:${recordStatus}`),
+    queryFn: () => listClients({
+      per_page: 200,
+      include: 'contacts',
+      status: recordStatus === 'archived' ? 'archived' : 'active',
+    }),
   });
   const projectsQuery = useQuery({
     queryKey: keys.projects('client-counts'),
@@ -81,21 +97,50 @@ export function Clients({ hidden, onNavigate }) {
   const loading = query.isLoading || projectsQuery.isLoading;
 
   const mutation = useMutation({
-    mutationFn: () =>
-      createClient({
-        name,
-        contacts: [{ first_name: name, email, phone, send_email: false }],
-      }),
+    mutationFn: () => {
+      const contacts = [{ first_name: name, email, phone, send_email: false }];
+      if (editing?.contacts?.[0]?.id) contacts[0].id = editing.contacts[0].id;
+      return editing
+        ? updateClient(editing.id, { name, contacts })
+        : createClient({ name, contacts });
+    },
     onSuccess: async () => {
       await invalidateFinance();
       setOpen(false);
+      setEditing(null);
       setName('');
       setPhone('');
       setEmail('');
-      showToast('تم حفظ العميل', 'ok');
+      showToast(editing ? 'تم تحديث العميل' : 'تم حفظ العميل', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),
   });
+
+  function openCreate() {
+    setEditing(null);
+    setName('');
+    setPhone('');
+    setEmail('');
+    setOpen(true);
+  }
+
+  function openEdit(row) {
+    const contact = primaryContact(row);
+    setEditing(row);
+    setName(row.name || '');
+    setPhone(contact?.phone || row.phone || '');
+    setEmail(contact?.email || '');
+    setOpen(true);
+  }
+
+  function openClientFile(row) {
+    setFileClientId(row.id);
+    navigateApp(pathForClient(row.id));
+  }
+
+  useEffect(() => {
+    if (clientDetailId) setFileClientId(clientDetailId);
+  }, [clientDetailId]);
 
   return (
     <div className="os-projects min-w-0">
@@ -114,7 +159,7 @@ export function Clients({ hidden, onNavigate }) {
             </PrimaryButton>
           ) : null}
           {canCreate ? (
-            <GhostButton type="button" onClick={() => setOpen(true)}>
+            <GhostButton type="button" onClick={openCreate}>
               <Plus size={16} strokeWidth={ICON} aria-hidden="true" />
               عميل جديد
             </GhostButton>
@@ -146,6 +191,7 @@ export function Clients({ hidden, onNavigate }) {
             ))}
           </select>
         </FilterField>
+        <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
         <div className="os-projects-view-toggle" role="group" aria-label="طريقة العرض">
           <button type="button" className={view === 'rows' ? 'is-active' : ''} onClick={() => setView('rows')}>
             <List size={16} strokeWidth={ICON} aria-hidden="true" />
@@ -206,7 +252,7 @@ export function Clients({ hidden, onNavigate }) {
                 </PrimaryButton>
               ) : null}
               {canCreate ? (
-                <GhostButton type="button" onClick={() => setOpen(true)}>
+                <GhostButton type="button" onClick={openCreate}>
                   عميل جديد
                 </GhostButton>
               ) : null}
@@ -243,6 +289,12 @@ export function Clients({ hidden, onNavigate }) {
                         <Mail size={14} strokeWidth={ICON} />
                       </GhostButton>
                     ) : null}
+                    <RecordActionsMenu
+                      entity="client"
+                      record={row}
+                      onView={() => openClientFile(row)}
+                      onEdit={() => openEdit(row)}
+                    />
                   </span>
                 </div>
               );
@@ -278,6 +330,12 @@ export function Clients({ hidden, onNavigate }) {
                           واتساب
                         </GhostButton>
                       ) : null}
+                      <RecordActionsMenu
+                        entity="client"
+                        record={row}
+                        onView={() => openClientFile(row)}
+                        onEdit={() => openEdit(row)}
+                      />
                     </span>
                   </div>
                 </article>
@@ -287,7 +345,21 @@ export function Clients({ hidden, onNavigate }) {
         ) : null}
       </div>
 
-      <Sheet open={open} title="إضافة عميل" onClose={() => setOpen(false)}>
+      <ClientFileSheet
+        clientId={fileClientId}
+        hidden={hidden}
+        onClose={() => {
+          setFileClientId(null);
+          onClientDetailClose?.();
+        }}
+        onEdit={(row) => {
+          setFileClientId(null);
+          openEdit(row);
+        }}
+        onNavigate={onNavigate}
+      />
+
+      <Sheet open={open} title={editing ? 'تعديل العميل' : 'إضافة عميل'} onClose={() => { setOpen(false); setEditing(null); }}>
         <label className="block">
           <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>اسم العميل</span>
           <TextInput value={name} onChange={(event) => setName(event.target.value)} />

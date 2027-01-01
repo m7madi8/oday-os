@@ -8,6 +8,7 @@ export function listEmployees(params = {}) {
       filter: params.filter || undefined,
       period: params.period || undefined,
       active: params.active,
+      include_deleted: params.include_deleted ? '1' : undefined,
     },
   });
 }

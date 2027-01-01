@@ -8,6 +8,7 @@ import {
   Search,
 } from 'lucide-react';
 import { createProject, listProjects } from '../lib/api/projects';
+import { RecordActionsMenu, RecordStatusToggle } from '../components/records/RecordActionsMenu';
 import { createClient, listClients } from '../lib/api/clients';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, RADIUS, YEARS, money } from '../theme';
@@ -57,6 +58,7 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
   const [clientId, setClientId] = useState('');
   const [sort, setSort] = useState('newest');
   const [view, setView] = useState('rows');
+  const [recordStatus, setRecordStatus] = useState('active');
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -83,8 +85,12 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
   }, [configuredServiceNames]);
 
   const query = useQuery({
-    queryKey: keys.projects('all-list'),
-    queryFn: () => listProjects({ per_page: 200, include: 'client' }),
+    queryKey: keys.projects(`all-list:${recordStatus}`),
+    queryFn: () => listProjects({
+      per_page: 200,
+      include: 'client',
+      status: recordStatus === 'archived' ? 'archived' : 'active',
+    }),
   });
   const clients = useQuery({ queryKey: keys.clients(), queryFn: () => listClients({ per_page: 200 }) });
 
@@ -221,6 +227,7 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
             ))}
           </select>
         </FilterField>
+        <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
         <div className="os-projects-view-toggle" role="group" aria-label="طريقة العرض">
           <button
             type="button"
@@ -292,29 +299,40 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
 
         {!query.isLoading && !query.isError && filtered.length > 0 && view === 'rows' ? (
           <div className="os-projects-rows" role="list">
-            <div className="os-projects-row os-projects-row--head" aria-hidden="true">
+            <div className="os-projects-row os-projects-row--head os-projects-row--with-actions" aria-hidden="true">
               <span>المشروع</span>
               <span>العميل</span>
               <span>النوع</span>
               <span>الحالة</span>
               <span>الميزانية</span>
               <span>الاستحقاق</span>
+              <span />
             </div>
             {filtered.map((row) => (
-              <button
+              <div
                 key={row.id}
-                type="button"
                 role="listitem"
-                className="os-projects-row"
-                onClick={() => onOpenProject?.(row.id)}
+                className="os-projects-row os-projects-row--with-actions"
               >
-                <span className="os-projects-row__name">{row.name || '—'}</span>
+                <button
+                  type="button"
+                  className="os-projects-row__name text-start"
+                  onClick={() => onOpenProject?.(row.id)}
+                >
+                  {row.name || '—'}
+                </button>
                 <span>{row.client?.name || '—'}</span>
                 <span className="os-projects-row__muted">{row.custom_value1 || '—'}</span>
                 <span className="os-projects-status-pill">{projectStatusLabel(resolveProjectStatus(row))}</span>
                 <span className="os-num">{money(row.budgeted_amount || 0, hidden)}</span>
                 <span className="os-projects-row__muted">{row.due_date || '—'}</span>
-              </button>
+                <RecordActionsMenu
+                  entity="project"
+                  record={row}
+                  onView={() => onOpenProject?.(row.id)}
+                  onEdit={() => onOpenProject?.(row.id)}
+                />
+              </div>
             ))}
           </div>
         ) : null}
@@ -322,16 +340,19 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
         {!query.isLoading && !query.isError && filtered.length > 0 && view === 'cards' ? (
           <div className="os-projects-cards">
             {filtered.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                className="os-projects-card"
-                onClick={() => onOpenProject?.(row.id)}
-              >
+              <article key={row.id} className="os-projects-card">
                 <div className="os-projects-card__head">
-                  <strong>{row.name || '—'}</strong>
+                  <button type="button" className="text-start" onClick={() => onOpenProject?.(row.id)}>
+                    <strong>{row.name || '—'}</strong>
+                  </button>
                   {row.custom_value1 ? <span className="os-projects-card__tag">{row.custom_value1}</span> : null}
                   <span className="os-projects-status-pill">{projectStatusLabel(resolveProjectStatus(row))}</span>
+                  <RecordActionsMenu
+                    entity="project"
+                    record={row}
+                    onView={() => onOpenProject?.(row.id)}
+                    onEdit={() => onOpenProject?.(row.id)}
+                  />
                 </div>
                 <p className="os-projects-card__client">{row.client?.name || '—'}</p>
                 <div className="os-projects-card__meta">
@@ -344,7 +365,7 @@ export function Projects({ hidden, onOpenProject, projectServices = [] }) {
                     <strong>{row.due_date || '—'}</strong>
                   </span>
                 </div>
-              </button>
+              </article>
             ))}
           </div>
         ) : null}

@@ -28,10 +28,20 @@ class OdayChequeService
 
     public function list(User $user, array $filters): LengthAwarePaginator
     {
+        $includeDeleted = filter_var($filters['include_deleted'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            || (($filters['record_status'] ?? '') === 'archived');
+
         $query = OdayCheque::query()
             ->with(['client', 'vendor', 'project', 'invoice'])
-            ->company()
-            ->where('is_deleted', false);
+            ->company();
+
+        if ($includeDeleted) {
+            $query->withTrashed()->where(function ($inner) {
+                $inner->where('is_deleted', true)->orWhereNotNull('deleted_at');
+            });
+        } else {
+            $query->where('is_deleted', false);
+        }
 
         if ($direction = $filters['direction'] ?? null) {
             if (strtolower($direction) !== 'all') {
@@ -224,6 +234,47 @@ class OdayChequeService
         $cheque->updated_by_user_id = $user->id;
         $cheque->save();
         $cheque->delete();
+    }
+
+    public function restore(OdayCheque $cheque, User $user): OdayCheque
+    {
+        if ($this->statuses->isTerminal((string) $cheque->status)) {
+            throw ValidationException::withMessages([
+                'cheque' => ['لا يمكن استعادة شيك منتهٍ. الحالة النهائية تبقى في السجل المالي.'],
+            ]);
+        }
+
+        $cheque->is_deleted = false;
+        $cheque->updated_by_user_id = $user->id;
+        $cheque->restore();
+        $cheque->save();
+
+        return $cheque->fresh(['client', 'vendor', 'project', 'invoice', 'scanDocument', 'statusHistories']);
+    }
+
+    public function cancelFinancial(OdayCheque $cheque, User $user, string $reason): OdayCheque
+    {
+        return DB::transaction(function () use ($cheque, $user, $reason) {
+            $cheque = OdayCheque::query()->whereKey($cheque->getKey())->lockForUpdate()->firstOrFail();
+            $old = (string) $cheque->status;
+
+            if ($old === OdayCheque::STATUS_CANCELLED) {
+                return $cheque->fresh(['client', 'vendor', 'project', 'invoice', 'scanDocument', 'statusHistories']);
+            }
+
+            if ($old === OdayCheque::STATUS_CLEARED) {
+                $this->clearing->reverse($cheque);
+                $cheque = OdayCheque::query()->whereKey($cheque->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            $cheque->updated_by_user_id = $user->id;
+            $cheque->status_reason = $reason;
+            $cheque->status = OdayCheque::STATUS_CANCELLED;
+            $cheque->save();
+            $this->lifecycle->recordTransition($cheque, $old, OdayCheque::STATUS_CANCELLED, $reason, $user);
+
+            return $cheque->fresh(['client', 'vendor', 'project', 'invoice', 'scanDocument', 'statusHistories']);
+        });
     }
 
     /**

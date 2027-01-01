@@ -19,6 +19,7 @@ import { saveOfficeSettingsApi } from '../lib/api/office';
 import { getItem, setItem } from '../lib/storage';
 import { BackupPanel } from '../components/backup/BackupPanel';
 import { DashboardClientsConfig } from '../components/settings/DashboardClientsConfig';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const TOC = [
   { id: 'identity', label: 'بيانات المكتب' },
@@ -43,6 +44,7 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
   const [logoError, setLogoError] = useState('');
   const [importError, setImportError] = useState('');
   const [confirmImport, setConfirmImport] = useState(null);
+  const [pendingRemove, setPendingRemove] = useState(null);
   const fileLogoRef = useRef(null);
   const fileBackupRef = useRef(null);
 
@@ -101,7 +103,7 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
   }
 
   function removeService(id) {
-    patch({ projectTypes: settings.projectTypes.filter((row) => row.id !== id) });
+    setPendingRemove({ type: 'service', id });
   }
 
   function addExpense() {
@@ -119,7 +121,7 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
   }
 
   function removeExpense(id) {
-    patch({ expenseCategories: settings.expenseCategories.filter((row) => row.id !== id) });
+    setPendingRemove({ type: 'expense', id });
   }
 
   function onLogoFile(file) {
@@ -766,6 +768,22 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
           </SectionCard>
         </div>
       </div>
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title={pendingRemove?.type === 'expense' ? 'حذف فئة المصروف؟' : 'حذف الخدمة؟'}
+        body="سيتم حذف هذا البند من إعدادات المكتب بعد التأكيد."
+        confirmLabel="حذف"
+        danger
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (pendingRemove?.type === 'expense') {
+            patch({ expenseCategories: settings.expenseCategories.filter((row) => row.id !== pendingRemove.id) });
+          } else if (pendingRemove?.id) {
+            patch({ projectTypes: settings.projectTypes.filter((row) => row.id !== pendingRemove.id) });
+          }
+          setPendingRemove(null);
+        }}
+      />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { showToast } from '../lib/toast';
 import { parseDecimalAmount } from '../lib/money/decimalAmount';
 import { partyColumnLabel } from '../lib/cheques/chequeMappers';
 import { goToChequeDetail, goToChequeNew } from '../lib/routing/appRoutes';
+import { RecordActionsMenu } from '../components/records/RecordActionsMenu';
 
 const ICON = 1.5;
 
@@ -257,6 +258,7 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
               <span>النوع</span>
               <span>المبلغ</span>
               <span>التاريخ</span>
+              <span />
             </div>
             {cashRows.map((row) => (
               <div key={row.id} role="listitem" className="os-projects-row os-receipt-row">
@@ -265,6 +267,7 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
                 <span className="os-receipt-type-pill">كاش</span>
                 <span className="os-num">{money(row.amount || 0, hidden)}</span>
                 <span className="os-projects-row__muted">{row.date || '—'}</span>
+                <RecordActionsMenu entity="payment" record={row} />
               </div>
             ))}
           </div>

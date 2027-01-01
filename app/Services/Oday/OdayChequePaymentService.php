@@ -4,6 +4,7 @@ namespace App\Services\Oday;
 
 use App\Factory\PaymentFactory;
 use App\Models\OdayCheque;
+use App\Models\Payment;
 use App\Models\PaymentType;
 use App\Models\User;
 use App\Repositories\PaymentRepository;
@@ -107,6 +108,23 @@ class OdayChequePaymentService
 
         $cheque->status = OdayCheque::STATUS_CLEARED;
         $cheque->save();
+
+        return $cheque->fresh(['client', 'invoice', 'payment']);
+    }
+
+    /**
+     * Reverse a cleared cheque payment without dropping the payment_id history pointer.
+     */
+    public function reverse(OdayCheque $cheque): OdayCheque
+    {
+        if (! $cheque->payment_id) {
+            return $cheque;
+        }
+
+        $payment = Payment::withTrashed()->find($cheque->payment_id);
+        if ($payment && ! $payment->is_deleted) {
+            $this->payments->delete($payment);
+        }
 
         return $cheque->fresh(['client', 'invoice', 'payment']);
     }

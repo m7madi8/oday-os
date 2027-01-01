@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Package, Plus, Search } from 'lucide-react';
-import { createExpense, listExpenses } from '../lib/api/expenses';
+import { createExpense, listExpenses, updateExpense } from '../lib/api/expenses';
+import { listProjects } from '../lib/api/projects';
+import { resolveExpenseCategoryId } from '../lib/expenses/resolveExpenseCategoryId';
+import { ProjectSelect } from '../components/documents/ProjectSelect';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, YEARS, money } from '../theme';
 import { canUser } from '../lib/permissions';
@@ -12,6 +15,7 @@ import { ErrorState, LoadingBlock, PrimaryButton } from '../components/ui/Action
 import { TextInput } from '../components/settings/Fields';
 import { parseDecimalAmount } from '../lib/money/decimalAmount';
 import { showToast } from '../lib/toast';
+import { RecordActionsMenu, RecordStatusToggle } from '../components/records/RecordActionsMenu';
 import {
   EXPENSE_TYPE_OPTIONS,
   expenseKind,
@@ -34,19 +38,33 @@ function typeLabel(row) {
   return expenseKind(row) === 'project' ? 'مشروع' : 'مكتب';
 }
 
-export function Expenses({ hidden }) {
+export function Expenses({ hidden, expenseCategories = [] }) {
   const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [month, setMonth] = useState('all');
   const [type, setType] = useState('all');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [recordStatus, setRecordStatus] = useState('active');
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [categoryName, setCategoryName] = useState('');
+
+  const projects = useQuery({
+    queryKey: keys.projects('expense-form'),
+    queryFn: () => listProjects({ per_page: 200, include: 'client' }),
+  });
 
   const query = useQuery({
-    queryKey: keys.expenses('all-list'),
-    queryFn: () => listExpenses({ per_page: 200, include: 'project,category' }),
+    queryKey: keys.expenses(`all-list:${recordStatus}`),
+    queryFn: () => listExpenses({
+      per_page: 200,
+      include: 'project,category',
+      status: recordStatus === 'archived' ? 'archived' : 'active',
+    }),
   });
 
   const allRows = query.data?.data || [];
@@ -61,24 +79,42 @@ export function Expenses({ hidden }) {
   const shown = filtered.length;
 
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const parsed = parseDecimalAmount(amount);
       if (!parsed) return Promise.reject(new Error('المبلغ غير صالح'));
-      return createExpense({
+      const expenseCategoryId = categoryName
+        ? await resolveExpenseCategoryId(categoryName)
+        : undefined;
+      const payload = {
         amount: parsed,
-        date: todayIso(),
+        date: editing?.date || todayIso(),
         public_notes: notes,
-      });
+        project_id: projectId || undefined,
+        expense_category_id: expenseCategoryId,
+      };
+      return editing ? updateExpense(editing.id, payload) : createExpense(payload);
     },
     onSuccess: async () => {
       await invalidateFinance();
       setOpen(false);
+      setEditing(null);
       setAmount('');
       setNotes('');
-      showToast('تم حفظ المصروف', 'ok');
+      setProjectId('');
+      setCategoryName('');
+      showToast(editing ? 'تم تحديث المصروف' : 'تم حفظ المصروف', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),
   });
+
+  function openCreate() {
+    setEditing(null);
+    setAmount('');
+    setNotes('');
+    setProjectId('');
+    setCategoryName('');
+    setOpen(true);
+  }
 
   return (
     <div className="os-projects min-w-0">
@@ -90,7 +126,7 @@ export function Expenses({ hidden }) {
           <p className="os-projects-header__sub">مصاريف المكتب والمشاريع</p>
         </div>
         {canCreate ? (
-          <PrimaryButton type="button" onClick={() => setOpen(true)} className="os-projects-header__cta">
+          <PrimaryButton type="button" onClick={openCreate} className="os-projects-header__cta">
             <Plus size={18} strokeWidth={ICON} aria-hidden="true" />
             مصروف جديد
           </PrimaryButton>
@@ -99,6 +135,7 @@ export function Expenses({ hidden }) {
 
       <div className="os-projects-panel os-expenses-filters">
         <div className="os-expenses-filters__grid">
+          <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
           <FilterField label="النوع">
             <select className="os-projects-select" value={type} onChange={(e) => setType(e.target.value)}>
               {EXPENSE_TYPE_OPTIONS.map((item) => (
@@ -170,7 +207,7 @@ export function Expenses({ hidden }) {
               سجّل مصاريف المكتب والمشاريع لتتبعها
             </p>
             {canCreate ? (
-              <PrimaryButton type="button" onClick={() => setOpen(true)} className="mt-4">
+              <PrimaryButton type="button" onClick={openCreate} className="mt-4">
                 <Plus size={16} strokeWidth={ICON} aria-hidden="true" />
                 مصروف جديد
               </PrimaryButton>
@@ -186,6 +223,7 @@ export function Expenses({ hidden }) {
               <span>النوع</span>
               <span>المشروع</span>
               <span>المبلغ</span>
+              <span />
             </div>
             {filtered.map((row) => (
               <div key={row.id} role="listitem" className="os-projects-row os-projects-row--expenses">
@@ -196,15 +234,66 @@ export function Expenses({ hidden }) {
                 <span>
                   <span className="os-expense-type-pill">{typeLabel(row)}</span>
                 </span>
-                <span className="os-projects-row__muted">{row.project?.name || '—'}</span>
+                <span className="os-projects-row__muted">
+                  {row.project?.name || '—'}
+                  {row.category?.name ? ` · ${row.category.name}` : ''}
+                </span>
                 <span className="os-num">{money(row.amount || 0, hidden)}</span>
+                <RecordActionsMenu
+                  entity="expense"
+                  record={row}
+                  onView={() => setDetail(row)}
+                  onEdit={() => {
+                    setEditing(row);
+                    setAmount(String(row.amount || ''));
+                    setNotes(row.public_notes || row.private_notes || '');
+                    setProjectId(row.project_id || row.project?.id || '');
+                    setCategoryName(row.category?.name || '');
+                    setOpen(true);
+                  }}
+                />
               </div>
             ))}
           </div>
         ) : null}
       </div>
 
-      <Sheet open={open} title="إضافة مصروف" onClose={() => setOpen(false)}>
+      <Sheet open={!!detail} title="تفاصيل المصروف" onClose={() => setDetail(null)}>
+        {detail ? (
+          <div className="space-y-3">
+            <p className="text-lg font-semibold" style={{ color: C.ink }}>
+              {detail.public_notes || detail.number || 'مصروف'}
+            </p>
+            <p style={{ color: C.inkSoft }}>{detail.date || '—'}</p>
+            <p style={{ color: C.inkSoft }}>المشروع: {detail.project?.name || '—'}</p>
+            <p style={{ color: C.inkSoft }}>الفئة: {detail.category?.name || '—'}</p>
+            <p className="os-num">{money(detail.amount || 0, hidden)}</p>
+          </div>
+        ) : null}
+      </Sheet>
+      <Sheet open={open} title={editing ? 'تعديل المصروف' : 'إضافة مصروف'} onClose={() => { setOpen(false); setEditing(null); }}>
+        <label className="block">
+          <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>المشروع (اختياري)</span>
+          <ProjectSelect
+            projects={projects.data?.data || []}
+            value={projectId}
+            onChange={setProjectId}
+            placeholder="مصروف مكتب عام"
+          />
+        </label>
+        <label className="block">
+          <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>فئة المصروف</span>
+          <select
+            className="os-projects-select w-full"
+            value={categoryName}
+            onChange={(e) => setCategoryName(e.target.value)}
+          >
+            <option value="">بدون فئة</option>
+            {expenseCategories.map((row) => (
+              <option key={row.id} value={row.name}>{row.name}</option>
+            ))}
+          </select>
+        </label>
         <label className="block">
           <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>المبلغ</span>
           <TextInput value={amount} onChange={(event) => setAmount(event.target.value)} className="tabular-nums" />

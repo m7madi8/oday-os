@@ -21,6 +21,7 @@ import {
 } from '../../lib/cheques/chequeMappers';
 import { palestinianBanks } from '../../data/palestinianBanks';
 import { chequeStatusLabel } from '../../lib/labels';
+import { RecordActionsMenu, RecordStatusToggle } from '../../components/records/RecordActionsMenu';
 
 const SORTABLE = [
   { key: 'due_date', label: 'تاريخ الاستحقاق' },
@@ -34,6 +35,7 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
   const [searchParams, setSearchParams] = useState(() => getAppSearchParams());
   const listState = useMemo(() => parseChequeListQuery(searchParams), [searchParams]);
   const [searchInput, setSearchInput] = useState(listState.filter);
+  const [recordStatus, setRecordStatus] = useState('active');
   const searchDebounce = useRef(null);
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
   }, [searchInput, listState.filter, updateQuery]);
 
   const listQuery = useQuery({
-    queryKey: keys.cheques(listQueryKey(listState)),
+    queryKey: keys.cheques(`${listQueryKey(listState)}|${recordStatus}`),
     queryFn: () =>
       listCheques({
         page: listState.page,
@@ -83,6 +85,7 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
         project_id: listState.project_id,
         sort: listState.sort,
         order: listState.order,
+        include_deleted: recordStatus === 'archived',
       }),
   });
 
@@ -203,6 +206,7 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
         ) : null}
       </div>
 
+      <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
       <div className="flex flex-wrap gap-2 items-center">
         <FilterChip active={listState.direction === 'all'} onClick={() => updateQuery({ direction: 'all', page: 1 })}>
           كل الشيكات
@@ -251,31 +255,43 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
           <div className="min-w-0 space-y-3">
             <div className="os-resource-list cheque-mobile-cards">
               {rows.map((row) => (
-                <button
+                <article
                   key={row.id}
-                  type="button"
-                  className="os-resource-card w-full text-start cursor-pointer min-h-11"
+                  className="os-resource-card w-full text-start min-h-11"
                   aria-selected={row.id === selectedId}
-                  onClick={() => {
-                    onSelectId?.(row.id);
-                    goToChequeDetail(row.id);
-                  }}
                 >
-                  <div className="flex justify-between gap-2">
-                    <div>
-                      <div className="font-semibold tabular-nums" dir="ltr">{row.number}</div>
-                      <div className="text-sm" style={{ color: C.inkSoft }}>{partyColumnLabel(row)}</div>
+                  <button
+                    type="button"
+                    className="w-full text-start cursor-pointer"
+                    onClick={() => {
+                      onSelectId?.(row.id);
+                      goToChequeDetail(row.id);
+                    }}
+                  >
+                    <div className="flex justify-between gap-2">
+                      <div>
+                        <div className="font-semibold tabular-nums" dir="ltr">{row.number}</div>
+                        <div className="text-sm" style={{ color: C.inkSoft }}>{partyColumnLabel(row)}</div>
+                      </div>
+                      <div className="text-end">
+                        <div className="tabular-nums font-semibold" dir="ltr">{money(row.amount, hidden)}</div>
+                        <ChequeStatusIndicator status={row.status} overdue={row.is_overdue} compact />
+                      </div>
                     </div>
-                    <div className="text-end">
-                      <div className="tabular-nums font-semibold" dir="ltr">{money(row.amount, hidden)}</div>
-                      <ChequeStatusIndicator status={row.status} overdue={row.is_overdue} compact />
+                    <div className="flex gap-3 text-xs mt-2" style={{ color: C.inkFaint }}>
+                      <ChequeDirectionBadge direction={row.direction} />
+                      <span dir="ltr">{row.due_date || '—'}</span>
                     </div>
+                  </button>
+                  <div className="mt-2 flex justify-end">
+                    <RecordActionsMenu
+                      entity="cheque"
+                      record={row}
+                      onView={() => goToChequeDetail(row.id)}
+                      onEdit={() => goToChequeDetail(row.id)}
+                    />
                   </div>
-                  <div className="flex gap-3 text-xs mt-2" style={{ color: C.inkFaint }}>
-                    <ChequeDirectionBadge direction={row.direction} />
-                    <span dir="ltr">{row.due_date || '—'}</span>
-                  </div>
-                </button>
+                </article>
               ))}
             </div>
 
@@ -296,6 +312,7 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
                       ['currency', 'العملة'],
                       ['due', 'تاريخ الاستحقاق'],
                       ['status', 'الحالة'],
+                      ['actions', ''],
                     ].map(([key, label]) => {
                       const sortable = SORTABLE.find((s) => s.key === key || (key === 'due' && s.key === 'due_date') || (key === 'number' && s.key === 'number'));
                       const sortKey = key === 'due' ? 'due_date' : key === 'number' ? 'number' : sortable?.key;
@@ -350,6 +367,14 @@ export function ChequeRegisterPage({ hidden, canCreate, selectedId, onSelectId }
                         <td className="px-3 py-3 tabular-nums" dir="ltr">{row.due_date || '—'}</td>
                         <td className="px-3 py-3">
                           <ChequeStatusIndicator status={row.status} overdue={row.is_overdue} compact />
+                        </td>
+                        <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
+                          <RecordActionsMenu
+                            entity="cheque"
+                            record={row}
+                            onView={() => goToChequeDetail(row.id)}
+                            onEdit={() => goToChequeDetail(row.id)}
+                          />
                         </td>
                       </tr>
                     );

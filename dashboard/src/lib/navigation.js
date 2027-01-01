@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Receipt,
   ScrollText,
+  History,
   Settings as SettingsIcon,
   Users,
   Wallet,
@@ -43,6 +44,7 @@ export const NAV_GROUPS = [
     title: 'التقارير',
     items: [
       { id: 'reports', label: 'التقارير', icon: BarChart3 },
+      { id: 'activity', label: 'سجل النشاط', icon: History },
       { id: 'settings', label: 'الإعدادات', icon: SettingsIcon },
     ],
   },

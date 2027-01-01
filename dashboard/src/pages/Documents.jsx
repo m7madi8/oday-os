@@ -21,6 +21,7 @@ import { ProjectSelect } from '../components/documents/ProjectSelect';
 import { GhostButton, LoadingBlock, PrimaryButton } from '../components/ui/Actions';
 import { Sheet } from '../components/ui/Sheet';
 import { showToast } from '../lib/toast';
+import { RecordActionsMenu } from '../components/records/RecordActionsMenu';
 import { isDesktop } from '../lib/desktop';
 import { openOrSaveBlob, pickNativeFile } from '../lib/files';
 
@@ -209,9 +210,16 @@ export function Documents() {
                     <td className="phone-hide">{categoryLabel(row.category)}</td>
                     <td className="phone-hide os-num">{formatDocDate(row.created_at)}</td>
                     <td>
-                      <GhostButton type="button" onClick={() => saveRow(row)}>
-                        <Download size={14} />
-                      </GhostButton>
+                      <div className="flex items-center justify-end gap-1">
+                        <GhostButton type="button" onClick={() => saveRow(row)}>
+                          <Download size={14} />
+                        </GhostButton>
+                        <RecordActionsMenu
+                          entity="document"
+                          record={row}
+                          onView={() => setDetail(row)}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

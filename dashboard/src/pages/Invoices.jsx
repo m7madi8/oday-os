@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Package, Plus, Printer, Search } from 'lucide-react';
-import { createInvoice, downloadInvoicePdf, listInvoices } from '../lib/api/invoices';
+import { createInvoice, downloadInvoicePdf, listInvoices, updateInvoice } from '../lib/api/invoices';
 import { listClients } from '../lib/api/clients';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, YEARS, money } from '../theme';
@@ -14,6 +14,7 @@ import { ErrorState, GhostButton, LoadingBlock, PrimaryButton } from '../compone
 import { TextInput } from '../components/settings/Fields';
 import { parseDecimalAmount } from '../lib/money/decimalAmount';
 import { showToast } from '../lib/toast';
+import { RecordActionsMenu, RecordStatusToggle } from '../components/records/RecordActionsMenu';
 import { openOrSaveBlob } from '../lib/files';
 import {
   INVOICE_SORT_OPTIONS,
@@ -42,13 +43,20 @@ export function Invoices({ hidden }) {
   const [tag, setTag] = useState('all');
   const [sort, setSort] = useState('newest');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [recordStatus, setRecordStatus] = useState('active');
   const [clientId, setClientId] = useState('');
   const [cost, setCost] = useState('');
   const [notes, setNotes] = useState('أتعاب هندسية');
 
   const query = useQuery({
-    queryKey: keys.invoices('all-list'),
-    queryFn: () => listInvoices({ per_page: 200, include: 'client' }),
+    queryKey: keys.invoices(`all-list:${recordStatus}`),
+    queryFn: () => listInvoices({
+      per_page: 200,
+      include: 'client',
+      status: recordStatus === 'archived' ? 'archived' : 'active',
+    }),
   });
   const clients = useQuery({ queryKey: keys.clients(), queryFn: () => listClients({ per_page: 200 }) });
 
@@ -68,20 +76,33 @@ export function Invoices({ hidden }) {
     mutationFn: () => {
       const costAmount = parseDecimalAmount(cost);
       if (!costAmount) return Promise.reject(new Error('المبلغ غير صالح'));
+      const line_items = [{ quantity: 1, cost: costAmount, notes, product_key: notes }];
+      if (editing) {
+        return updateInvoice(editing.id, { line_items, public_notes: notes });
+      }
       return createInvoice({
         client_id: clientId,
         date: todayIso(),
-        line_items: [{ quantity: 1, cost: costAmount, notes, product_key: notes }],
+        line_items,
       });
     },
     onSuccess: async () => {
       await invalidateFinance();
       setOpen(false);
+      setEditing(null);
       setCost('');
-      showToast('تم إنشاء الفاتورة', 'ok');
+      showToast(editing ? 'تم تحديث الفاتورة' : 'تم إنشاء الفاتورة', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),
   });
+
+  function openEdit(row) {
+    setEditing(row);
+    setClientId(row.client_id || row.client?.id || '');
+    setCost(String(row.amount || ''));
+    setNotes(row.line_items?.[0]?.notes || row.public_notes || 'أتعاب هندسية');
+    setOpen(true);
+  }
 
   async function printRow(row) {
     try {
@@ -102,7 +123,7 @@ export function Invoices({ hidden }) {
           <p className="os-projects-header__sub">إصدار الفواتير ومتابعة التحصيل</p>
         </div>
         {canCreate ? (
-          <PrimaryButton type="button" onClick={() => setOpen(true)} className="os-projects-header__cta">
+          <PrimaryButton type="button" onClick={() => { setEditing(null); setOpen(true); }} className="os-projects-header__cta">
             <Plus size={18} strokeWidth={ICON} aria-hidden="true" />
             فاتورة جديدة
           </PrimaryButton>
@@ -111,6 +132,7 @@ export function Invoices({ hidden }) {
 
       <div className="os-projects-panel os-invoices-filters">
         <div className="os-invoices-filters__grid">
+          <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
           <FilterField label="الحالة">
             <select className="os-projects-select" value={status} onChange={(e) => setStatus(e.target.value)}>
               {INVOICE_STATUS_OPTIONS.map((item) => (
@@ -229,6 +251,12 @@ export function Invoices({ hidden }) {
                     <Printer size={14} strokeWidth={ICON} />
                     PDF
                   </GhostButton>
+                  <RecordActionsMenu
+                    entity="invoice"
+                    record={row}
+                    onView={() => setDetail(row)}
+                    onEdit={() => openEdit(row)}
+                  />
                 </span>
               </div>
             ))}
@@ -236,7 +264,18 @@ export function Invoices({ hidden }) {
         ) : null}
       </div>
 
-      <Sheet open={open} title="إنشاء فاتورة" onClose={() => setOpen(false)}>
+      <Sheet open={!!detail} title="تفاصيل الفاتورة" onClose={() => setDetail(null)}>
+        {detail ? (
+          <div className="space-y-3">
+            <p className="text-lg font-semibold" style={{ color: C.ink }}>{detail.number || 'فاتورة'}</p>
+            <p style={{ color: C.inkSoft }}>العميل: {detail.client?.name || '—'}</p>
+            <p style={{ color: C.inkSoft }}>الحالة: {invoiceStatusLabel(detail.status_id)}</p>
+            <p className="os-num">المبلغ: {money(detail.amount || 0, hidden)}</p>
+            <p className="os-num">المتبقي: {money(detail.balance || 0, hidden)}</p>
+          </div>
+        ) : null}
+      </Sheet>
+      <Sheet open={open} title={editing ? 'تعديل الفاتورة' : 'إنشاء فاتورة'} onClose={() => { setOpen(false); setEditing(null); }}>
         <label className="block">
           <span className="block text-base mb-1.5" style={{ color: C.inkSoft }}>العميل</span>
           <ClientSelect clients={clients.data?.data} value={clientId} onChange={setClientId} />

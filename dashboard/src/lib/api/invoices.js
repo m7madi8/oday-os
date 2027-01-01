@@ -9,6 +9,7 @@ export function listInvoices(params = {}) {
       client_status: params.client_status,
       client_id: params.client_id,
       project_id: params.project_id,
+      status: params.status,
       include: 'client',
     },
   });
@@ -20,6 +21,10 @@ export function getInvoice(id) {
 
 export function createInvoice(body) {
   return api('/api/v1/invoices', { method: 'POST', body });
+}
+
+export function updateInvoice(id, body) {
+  return api(`/api/v1/invoices/${id}`, { method: 'PUT', body });
 }
 
 export function downloadInvoicePdf(id) {

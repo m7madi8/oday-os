@@ -72,6 +72,7 @@ export const PAGE_META = {
   expenses: { title: 'المصاريف', subtitle: 'مصاريف المكتب والمشاريع' },
   payroll: { title: 'الرواتب', subtitle: 'رواتب الموظفين ودفعات الفريلانسرز' },
   reports: { title: 'التقارير', subtitle: 'الأرباح والمستحقات وربحية المشاريع' },
+  activity: { title: 'سجل النشاط', subtitle: 'عمليات الإدارة والأرشفة والإلغاء المالي' },
   'ai-assistant': { title: 'مساعد AI', subtitle: 'يتوفر قريبًا' },
   settings: { title: 'الإعدادات', subtitle: 'هوية المكتب والنظام' },
 };

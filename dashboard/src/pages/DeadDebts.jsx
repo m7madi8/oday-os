@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArchiveX, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { FONT_HEAD, YEARS, money } from '../theme';
@@ -7,6 +7,7 @@ import { Sheet } from '../components/ui/Sheet';
 import { GhostButton, LoadingBlock, PrimaryButton } from '../components/ui/Actions';
 import { TextInput } from '../components/settings/Fields';
 import { showToast } from '../lib/toast';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import {
   DEAD_DEBT_SORT_OPTIONS,
   filterAndSortDeadDebts,
@@ -18,6 +19,9 @@ import {
   normalizeDeadDebt,
   saveDeadDebts,
 } from '../lib/deadDebts/deadDebtStorage';
+import { DeadDebtMigrationBanner } from '../components/deadDebts/DeadDebtMigrationBanner';
+import { getSyncStatus, onSyncStatus } from '../lib/storage';
+import { C } from '../theme';
 
 const ICON = 1.65;
 const YEAR_OPTIONS = [...new Set([...YEARS, 2023, 2022, 2021, 2020, 2019, 2018])].sort((a, b) => b - a);
@@ -41,13 +45,23 @@ function emptyForm() {
   };
 }
 
+const SYNC_LABELS = {
+  syncing: 'جارِ المزامنة مع الخادم…',
+  synced: 'متزامن مع الخادم',
+  offline: 'محفوظ محليًا — سيتم رفعه عند الاتصال',
+};
+
 export function DeadDebts({ hidden }) {
   const queryClient = useQueryClient();
+  const [syncState, setSyncState] = useState(() => getSyncStatus());
   const [search, setSearch] = useState('');
   const [year, setYear] = useState('all');
   const [sort, setSort] = useState('amount');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [pendingDelete, setPendingDelete] = useState(null);
+
+  useEffect(() => onSyncStatus(setSyncState), []);
 
   const query = useQuery({
     queryKey: keys.deadDebts(),
@@ -71,6 +85,7 @@ export function DeadDebts({ hidden }) {
       queryClient.setQueryData(keys.deadDebts(), nextRows);
       setOpen(false);
       setForm(emptyForm());
+      showToast('تم الحفظ على الخادم', 'ok');
     },
     onError: (error) => showToast(error.message || 'تعذر الحفظ', 'error'),
   });
@@ -124,9 +139,7 @@ export function DeadDebts({ hidden }) {
   }
 
   function handleDelete(row) {
-    if (!window.confirm(`حذف سجل «${row.client_name}» من الديون الميتة؟`)) return;
-    const next = allRows.filter((item) => item.id !== row.id);
-    persist.mutate(next, { onSuccess: () => showToast('تم الحذف', 'ok') });
+    setPendingDelete(row);
   }
 
   if (query.isLoading) return <LoadingBlock />;
@@ -139,7 +152,10 @@ export function DeadDebts({ hidden }) {
             الديون الميتة القديمة
           </h2>
           <p className="os-projects-header__sub">
-            سجل مستقل للمستحقات القديمة غير المحتمل تحصيلها — لا تُحسب ضمن الفواتير المفتوحة
+            سجل مركزي عبر حسابك — متزامن بين الأجهزة (مفتاح dead-debts-v1). لا يُحسب ضمن الفواتير المفتوحة.
+          </p>
+          <p className="text-xs mt-1" style={{ color: C.inkSoft }}>
+            {SYNC_LABELS[syncState] || syncState}
           </p>
         </div>
         <PrimaryButton type="button" onClick={openCreate} className="os-projects-header__cta">
@@ -147,6 +163,14 @@ export function DeadDebts({ hidden }) {
           إضافة دين
         </PrimaryButton>
       </header>
+
+      <DeadDebtMigrationBanner
+        serverRows={allRows}
+        onMerged={async (merged) => {
+          await saveDeadDebts(merged);
+        }}
+        onDismissLegacy={() => {}}
+      />
 
       <div className="os-dead-debts-summary os-projects-panel" role="status">
         <div className="os-dead-debts-summary__item">
@@ -322,6 +346,24 @@ export function DeadDebts({ hidden }) {
           </label>
         </div>
       </Sheet>
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="حذف الدين الميت؟"
+        body={pendingDelete ? `سيُحذف سجل «${pendingDelete.client_name}» من قائمة الديون الميتة فقط.` : ''}
+        confirmLabel="حذف"
+        danger
+        loading={persist.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const next = allRows.filter((item) => item.id !== pendingDelete.id);
+          persist.mutate(next, {
+            onSuccess: () => {
+              setPendingDelete(null);
+              showToast('تم الحذف', 'ok');
+            },
+          });
+        }}
+      />
     </div>
   );
 }

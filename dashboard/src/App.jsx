@@ -21,6 +21,7 @@ import { Expenses } from './pages/Expenses';
 import { Payroll } from './pages/Payroll';
 import { Reports } from './pages/Reports';
 import { DeadDebts } from './pages/DeadDebts';
+import { ActivityLog } from './pages/ActivityLog';
 import { Login } from './pages/Login';
 import { getItem, setItem } from './lib/storage';
 import {
@@ -44,7 +45,10 @@ import {
   navigateApp,
   pageIdFromPath,
   parseChequeRoute,
+  parseClientDetailId,
+  parseProjectDetailId,
   pathForPage,
+  pathForProject,
   subscribeAppRoute,
 } from './lib/routing/appRoutes';
 import { DownloadCenter } from './pages/download/DownloadCenter';
@@ -62,7 +66,8 @@ export default function App() {
   const queryClient = useQueryClient();
   const desktop = isDesktop();
   const [page, setPage] = useState(() => pageIdFromPath(getAppPath()) || 'dashboard');
-  const [projectDetailId, setProjectDetailId] = useState(null);
+  const [projectDetailId, setProjectDetailId] = useState(() => parseProjectDetailId(getAppPath()));
+  const [clientDetailId, setClientDetailId] = useState(() => parseClientDetailId(getAppPath()));
   const [year, setYear] = useState(2026);
   const [hidden, setHidden] = useState(false);
   const [ready, setReady] = useState(false);
@@ -220,16 +225,15 @@ export default function App() {
     if (!session) return undefined;
     function syncFromPath() {
       const path = getAppPath();
+      setRoutePath(path);
       const fromPath = pageIdFromPath(path);
       if (fromPath && fromPath !== page) setPage(fromPath);
+      setProjectDetailId(parseProjectDetailId(path));
+      setClientDetailId(parseClientDetailId(path));
     }
     syncFromPath();
     return subscribeAppRoute(syncFromPath);
   }, [session, page]);
-
-  useEffect(() => {
-    if (page !== 'projects') setProjectDetailId(null);
-  }, [page]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -346,17 +350,32 @@ export default function App() {
                 <ProjectDetail
                   projectId={projectDetailId}
                   hidden={hidden}
+                  year={year}
                   projectServices={office.projectTypes}
-                  onBack={() => setProjectDetailId(null)}
+                  onBack={() => {
+                    setProjectDetailId(null);
+                    navigateApp('/projects');
+                  }}
                 />
               ) : page === 'projects' ? (
                 <Projects
                   hidden={hidden}
                   projectServices={office.projectTypes}
-                  onOpenProject={(id) => setProjectDetailId(id)}
+                  onOpenProject={(id) => {
+                    setProjectDetailId(id);
+                    navigateApp(pathForProject(id));
+                  }}
                 />
               ) : page === 'clients' ? (
-                <Clients hidden={hidden} onNavigate={handleNavigate} />
+                <Clients
+                  hidden={hidden}
+                  clientDetailId={clientDetailId}
+                  onClientDetailClose={() => {
+                    setClientDetailId(null);
+                    navigateApp('/clients');
+                  }}
+                  onNavigate={handleNavigate}
+                />
               ) : page === 'documents' ? (
                 <Documents />
               ) : page === 'invoices' ? (
@@ -374,11 +393,13 @@ export default function App() {
               ) : page === 'checks' ? (
                 <Cheques hidden={hidden} />
               ) : page === 'expenses' ? (
-                <Expenses hidden={hidden} />
+                <Expenses hidden={hidden} expenseCategories={office.expenseCategories} />
               ) : page === 'payroll' ? (
                 <Payroll hidden={hidden} />
               ) : page === 'reports' ? (
                 <Reports />
+              ) : page === 'activity' ? (
+                <ActivityLog />
               ) : page === 'ai-assistant' ? (
                 <AiAssistant />
               ) : page === 'settings' ? (

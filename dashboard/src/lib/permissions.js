@@ -36,6 +36,7 @@ export const PAGE_PERMISSIONS = {
   expenses: 'view_expense',
   payroll: 'view_expense',
   reports: 'view_reports',
+  activity: 'view_reports',
   'ai-assistant': null,
   settings: null,
 };
@@ -45,6 +46,9 @@ export function canOpenPage(user, pageId) {
   if (user.is_admin || user.is_owner) return true;
   const permission = PAGE_PERMISSIONS[pageId];
   if (!permission) return true;
+  if (pageId === 'activity') {
+    return Boolean(user.is_admin || user.is_owner);
+  }
   if (pageId === 'reports') {
     return canUser(user, 'view_reports') || canUser(user, 'view_invoice');
   }

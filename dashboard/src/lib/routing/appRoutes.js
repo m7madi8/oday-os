@@ -1,3 +1,5 @@
+import { parseClientDetailId, parseProjectDetailId } from './entityRoutes';
+
 const ROUTE_EVENT = 'oday-route-change';
 
 /** @returns {string} */
@@ -108,6 +110,7 @@ const PAGE_PATHS = {
   expenses: '/expenses',
   payroll: '/payroll',
   reports: '/reports',
+  activity: '/activity',
   settings: '/settings',
   'ai-assistant': '/ai',
 };
@@ -120,9 +123,13 @@ export function pathForPage(pageId) {
 export function pageIdFromPath(path) {
   if (parseChequeRoute(path)) return 'checks';
   const normalized = (path || '/').split('?')[0].replace(/\/+$/, '') || '/';
+  if (parseProjectDetailId(path)) return 'projects';
+  if (parseClientDetailId(path)) return 'clients';
   const match = Object.entries(PAGE_PATHS).find(([, value]) => value === normalized);
   return match ? match[0] : null;
 }
+
+export { parseClientDetailId, parseProjectDetailId, pathForClient, pathForProject } from './entityRoutes';
 
 /** @param {string} path */
 export function isPublicDownloadPath(path) {

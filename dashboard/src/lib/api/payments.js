@@ -7,6 +7,7 @@ export function listPayments(params = {}) {
       per_page: params.per_page ?? 50,
       filter: params.filter,
       client_id: params.client_id,
+      status: params.status,
       include: 'client',
     },
   });

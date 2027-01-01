@@ -37,5 +37,7 @@ describe('existing navigation', () => {
     expect(pageIdFromPath('/cheques/abc')).toBe('checks');
     expect(pathForPage('checks')).toBe('/cheques');
     expect(pathForPage('documents')).toBe('/documents');
+    expect(pageIdFromPath('/projects/test-id')).toBe('projects');
+    expect(pageIdFromPath('/clients/test-id')).toBe('clients');
   });
 });

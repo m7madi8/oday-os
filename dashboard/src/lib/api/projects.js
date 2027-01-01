@@ -7,6 +7,7 @@ export function listProjects(params = {}) {
       per_page: params.per_page ?? 50,
       filter: params.filter,
       include: params.include ?? 'client',
+      status: params.status,
     },
   });
 }

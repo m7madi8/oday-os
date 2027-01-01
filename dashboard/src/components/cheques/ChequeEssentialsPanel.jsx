@@ -2,6 +2,8 @@ import { C, money } from '../../theme';
 import { chequeStatusLabel } from '../../lib/labels';
 import { partyColumnLabel } from '../../lib/cheques/chequeMappers';
 import { ChequeDirectionBadge, ChequeStatusIndicator } from './ChequeStatusIndicator';
+import { RecordActionsMenu } from '../records/RecordActionsMenu';
+import { goToChequeDetail } from '../../lib/routing/appRoutes';
 
 function Row({ label, value, dir }) {
   if (!value || value === '—') return null;
@@ -42,7 +44,15 @@ export function ChequeEssentialsPanel({ cheque, hidden, loading, emptyHint }) {
             {cheque.cheque_number || cheque.number || '—'}
           </p>
         </div>
-        <ChequeDirectionBadge direction={cheque.direction} />
+        <div className="flex items-center gap-2">
+          <RecordActionsMenu
+            entity="cheque"
+            record={cheque}
+            onView={() => goToChequeDetail(cheque.id)}
+            onEdit={() => goToChequeDetail(cheque.id)}
+          />
+          <ChequeDirectionBadge direction={cheque.direction} />
+        </div>
       </div>
 
       <div className="mb-3">

@@ -8,6 +8,7 @@ import {
   payEmployee,
   updateEmployee,
 } from '../lib/api/payroll';
+import { RecordActionsMenu, RecordStatusToggle } from '../components/records/RecordActionsMenu';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, FONT_SERIF, MONTHS, YEARS, money } from '../theme';
 import { canUser } from '../lib/permissions';
@@ -71,13 +72,19 @@ export function Payroll({ hidden }) {
   const [payEmployeeId, setPayEmployeeId] = useState('');
   const [form, setForm] = useState(emptyEmployee);
   const [payForm, setPayForm] = useState({ amount: '', paid_on: todayIso(), method: 'cash', notes: '' });
+  const [recordStatus, setRecordStatus] = useState('active');
 
   const period = useMemo(() => resolvePayrollPeriod(year, month), [year, month]);
   const canCreate = canUser(session?.user, 'create_expense');
 
   const query = useQuery({
-    queryKey: keys.employees(`${period}|${filter}`),
-    queryFn: () => listEmployees({ period, filter, per_page: 100 }),
+    queryKey: keys.employees(`${period}|${filter}|${recordStatus}`),
+    queryFn: () => listEmployees({
+      period,
+      filter,
+      per_page: 100,
+      include_deleted: recordStatus === 'archived',
+    }),
   });
   const paymentsQuery = useQuery({
     queryKey: keys.payrollPayments('all'),
@@ -247,6 +254,7 @@ export function Payroll({ hidden }) {
               ))}
             </select>
           </FilterField>
+          <RecordStatusToggle value={recordStatus} onChange={setRecordStatus} />
           <div className="os-projects-view-toggle os-payroll-view-toggle" role="group" aria-label="طريقة العرض">
             <button
               type="button"
@@ -367,6 +375,11 @@ export function Payroll({ hidden }) {
                         تعديل
                       </GhostButton>
                     ) : null}
+                    <RecordActionsMenu
+                      entity="employee"
+                      record={row}
+                      onEdit={() => openEdit(row)}
+                    />
                   </div>
                 </article>
               );
@@ -382,6 +395,7 @@ export function Payroll({ hidden }) {
               <span>الطريقة</span>
               <span>الفترة</span>
               <span>المبلغ</span>
+              <span />
             </div>
             {filteredPayments.map((row) => (
               <div key={row.id} role="listitem" className="os-projects-row os-projects-row--payroll">
@@ -390,6 +404,7 @@ export function Payroll({ hidden }) {
                 <span>{payrollMethodLabel(row.method)}</span>
                 <span className="os-projects-row__muted">{periodLabel(row.period) || row.period || '—'}</span>
                 <span className="os-num">{money(row.amount || 0, hidden)}</span>
+                <RecordActionsMenu entity="payroll_payment" record={row} />
               </div>
             ))}
           </div>

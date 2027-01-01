@@ -18,6 +18,8 @@ import { PROJECT_STATUS_OPTIONS } from '../lib/projects/projectFilters';
 import { projectStatusStorageValue, resolveProjectStatus } from '../lib/projects/projectMeta';
 import { openOrSaveBlob } from '../lib/files';
 import { canUser } from '../lib/permissions';
+import { RecordActionsMenu } from '../components/records/RecordActionsMenu';
+import { ProjectProfitCard } from '../components/projects/ProjectProfitCard';
 import { useAuth } from '../lib/auth/AuthProvider';
 
 async function uploadWithCategory({ projectId, file, category }) {
@@ -40,7 +42,7 @@ function Field({ label, children }) {
   );
 }
 
-export function ProjectDetail({ projectId, hidden, projectServices = [], onBack }) {
+export function ProjectDetail({ projectId, hidden, year, projectServices = [], onBack }) {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -148,12 +150,21 @@ export function ProjectDetail({ projectId, hidden, projectServices = [], onBack 
             <h2 className="text-2xl font-semibold" style={{ color: C.ink, fontFamily: FONT_HEAD }}>
               {data.name}
             </h2>
-            {canEdit ? (
-              <GhostButton type="button" onClick={() => setEditOpen(true)}>
-                <Pencil size={15} />
-                تعديل
-              </GhostButton>
-            ) : null}
+            <div className="flex items-center gap-2">
+              {canEdit ? (
+                <GhostButton type="button" onClick={() => setEditOpen(true)}>
+                  <Pencil size={15} />
+                  تعديل
+                </GhostButton>
+              ) : null}
+              {data ? (
+                <RecordActionsMenu
+                  entity="project"
+                  record={data}
+                  onEdit={() => setEditOpen(true)}
+                />
+              ) : null}
+            </div>
           </div>
           <p className="text-base mt-1" style={{ color: C.inkSoft }}>
             {data.client?.name || '—'}
@@ -163,6 +174,10 @@ export function ProjectDetail({ projectId, hidden, projectServices = [], onBack 
             قيمة المشروع: {money(data.budgeted_amount || 0, hidden)}
           </p>
         </header>
+      ) : null}
+
+      {projectId ? (
+        <ProjectProfitCard projectId={projectId} hidden={hidden} year={year} />
       ) : null}
 
       <section className="os-doc-panel" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: RADIUS.md }}>
@@ -210,10 +225,13 @@ export function ProjectDetail({ projectId, hidden, projectServices = [], onBack 
                     <span className="os-doc-row__warn">غير مربوط بمشروع — يمكن ربطه لاحقًا</span>
                   ) : null}
                 </div>
-                <GhostButton type="button" onClick={() => saveRow(row)}>
-                  <Download size={14} />
-                  تنزيل
-                </GhostButton>
+                <div className="flex items-center gap-1">
+                  <GhostButton type="button" onClick={() => saveRow(row)}>
+                    <Download size={14} />
+                    تنزيل
+                  </GhostButton>
+                  <RecordActionsMenu entity="document" record={row} />
+                </div>
               </li>
             );
           })}

@@ -6,6 +6,7 @@ use App\Events\Expense\ExpenseWasCreated;
 use App\Factory\ExpenseCategoryFactory;
 use App\Factory\ExpenseFactory;
 use App\Models\Currency;
+use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\OdayEmployee;
 use App\Models\OdayPayrollPayment;
@@ -46,9 +47,19 @@ class OdayPayrollService
         $period = $this->normalizePeriod($filters['period'] ?? null);
         $perPage = min(max((int) ($filters['per_page'] ?? 50), 1), 100);
 
+        $includeDeleted = filter_var($filters['include_deleted'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            || (($filters['record_status'] ?? '') === 'archived');
+
         $query = OdayEmployee::query()
-            ->where('company_id', $user->companyId())
-            ->where('is_deleted', false);
+            ->where('company_id', $user->companyId());
+
+        if ($includeDeleted) {
+            $query->withTrashed()->where(function ($inner) {
+                $inner->where('is_deleted', true)->orWhereNotNull('deleted_at');
+            });
+        } else {
+            $query->where('is_deleted', false);
+        }
 
         $active = $filters['active'] ?? null;
         if ($active === '1' || $active === 1 || $active === true) {
@@ -105,6 +116,45 @@ class OdayPayrollService
         $employee->is_active = false;
         $employee->save();
         $employee->delete();
+    }
+
+    public function restore(OdayEmployee $employee): OdayEmployee
+    {
+        $employee->is_deleted = false;
+        $employee->is_active = true;
+        $employee->restore();
+        $employee->save();
+
+        return $employee->fresh();
+    }
+
+    public function cancelPayment(OdayPayrollPayment $payment, User $user, string $reason): OdayPayrollPayment
+    {
+        return DB::transaction(function () use ($payment, $user, $reason) {
+            $locked = OdayPayrollPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+            if ((int) $locked->company_id !== (int) $user->companyId()) {
+                abort(404, 'السجل غير موجود في هذا المكتب');
+            }
+
+            if ($locked->is_deleted) {
+                return $locked;
+            }
+
+            if ($locked->expense_id) {
+                $expense = Expense::withTrashed()->find($locked->expense_id);
+                if ($expense && (int) $expense->company_id === (int) $user->companyId() && ! $expense->is_deleted) {
+                    $this->expenses->delete($expense);
+                }
+            }
+
+            $note = trim((string) $locked->notes);
+            $locked->notes = trim($note.($note !== '' ? "\n" : '').'إلغاء: '.$reason);
+            $locked->is_deleted = true;
+            $locked->save();
+            $locked->delete();
+
+            return $locked;
+        });
     }
 
     /**

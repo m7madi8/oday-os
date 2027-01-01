@@ -6,6 +6,8 @@ export function listClients(params = {}) {
       page: params.page ?? 1,
       per_page: params.per_page ?? 50,
       filter: params.filter,
+      status: params.status,
+      include: params.include,
     },
   });
 }

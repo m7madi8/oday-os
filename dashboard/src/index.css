@@ -4356,3 +4356,103 @@ html.ios-standalone .app-topbar--mobile {
     padding-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
   }
 }
+
+.os-projects-row--with-actions {
+  grid-template-columns:
+    minmax(0, 1.25fr)
+    minmax(0, 0.95fr)
+    minmax(0, 0.95fr)
+    minmax(0, 0.7fr)
+    minmax(0, 0.85fr)
+    minmax(0, 0.75fr)
+    auto;
+}
+
+.os-record-menu {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.os-record-menu__trigger {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+.os-record-menu__panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 45;
+  min-width: 13.75rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-menu);
+  background: #fff;
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--shadow-md);
+}
+
+.os-record-menu__item {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  text-align: start;
+  font-size: 0.9375rem;
+  color: var(--black-950);
+}
+
+.os-record-menu__item:hover,
+.os-record-menu__item:focus-visible {
+  background: var(--paper-50);
+}
+
+.os-record-menu__item.is-danger {
+  color: var(--danger-500);
+}
+
+.os-record-menu__hint {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.8125rem;
+  color: var(--graphite);
+  line-height: 1.5;
+}
+
+.os-projects-row--expenses,
+.os-projects-row--payroll,
+.os-receipt-rows .os-receipt-row {
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 0.8fr)
+    minmax(0, 0.85fr)
+    minmax(0, 0.8fr)
+    auto;
+}
+
+.os-projects-row--payroll {
+  grid-template-columns:
+    minmax(0, 1.2fr)
+    minmax(0, 0.8fr)
+    minmax(0, 0.7fr)
+    minmax(0, 0.8fr)
+    minmax(0, 0.75fr)
+    auto;
+}
+
+.os-projects-row--expenses {
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.35fr) minmax(0, 0.55fr) minmax(0, 0.9fr) minmax(0, 0.75fr) auto;
+}
+
+.os-audit-row {
+  grid-template-columns:
+    minmax(0, 0.9fr)
+    minmax(0, 0.85fr)
+    minmax(0, 0.9fr)
+    minmax(0, 0.7fr)
+    minmax(0, 1.4fr);
+  align-items: start;
+}

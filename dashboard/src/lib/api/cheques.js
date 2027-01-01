@@ -14,6 +14,7 @@ function listQuery(params = {}) {
     project_id: params.project_id || undefined,
     sort: params.sort || undefined,
     order: params.order || undefined,
+    include_deleted: params.include_deleted ? '1' : undefined,
   };
 }
 

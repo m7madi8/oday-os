@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\OdayCheque;
 use App\Models\OdayEmployee;
+use App\Models\OdayPayrollPayment;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Observers\CompanyBackupMutationObserver;
@@ -38,6 +39,7 @@ class OdayServiceProvider extends ServiceProvider
         Expense::observe($observer);
         OdayCheque::observe($observer);
         OdayEmployee::observe($observer);
+        OdayPayrollPayment::observe($observer);
         Document::observe($observer);
     }
 }

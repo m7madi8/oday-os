@@ -40,12 +40,14 @@ export const keys = {
   employees: (key = '') => ['employees', key],
   payrollPayments: (key = '') => ['payroll-payments', key],
   deadDebts: () => ['dead-debts'],
+  managementInspect: (entity, id) => ['management-inspect', entity, id],
+  managementAudits: (filter = '') => ['management-audits', filter],
 };
 
 export function invalidateFinance() {
   return queryClient.invalidateQueries({
     predicate: (query) =>
-      ['overview', 'projects', 'project', 'clients', 'client', 'invoices', 'payments', 'expenses', 'cheques', 'cheque', 'cheque-summary', 'documents', 'employees', 'payroll-payments'].includes(
+      ['overview', 'projects', 'project', 'clients', 'client', 'invoices', 'payments', 'expenses', 'cheques', 'cheque', 'cheque-summary', 'documents', 'employees', 'payroll-payments', 'management-inspect', 'management-audits'].includes(
         String(query.queryKey[0]),
       ),
   });

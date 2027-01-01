@@ -9,6 +9,7 @@ export function listDocuments(params = {}) {
       client_id: params.client_id,
       project_id: params.project_id,
       category: params.category && params.category !== 'all' ? params.category : undefined,
+      status: params.status,
     },
   });
 }

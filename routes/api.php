@@ -64,6 +64,7 @@ use App\Http\Controllers\Oday\ChequePrintCalibrationController;
 use App\Http\Controllers\Oday\ChequeTemplateOverrideController;
 use App\Http\Controllers\Oday\EmployeeController;
 use App\Http\Controllers\Oday\OfficeReportController;
+use App\Http\Controllers\Oday\RecordManagementController;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentNotificationWebhookController;
@@ -351,6 +352,9 @@ Route::group(['middleware' => ['throttle:api', 'token_auth', 'valid_json','local
     Route::get('payroll/summary', [EmployeeController::class, 'summary'])->name('payroll.summary');
     Route::get('payroll/payments', [EmployeeController::class, 'payments'])->name('payroll.payments');
     Route::post('employees/{employee}/pay', [EmployeeController::class, 'pay'])->name('employees.pay');
+    Route::post('oday/management/inspect', [RecordManagementController::class, 'inspect'])->name('oday.management.inspect');
+    Route::post('oday/management/act', [RecordManagementController::class, 'act'])->name('oday.management.act');
+    Route::get('oday/management/audits', [RecordManagementController::class, 'audits'])->name('oday.management.audits');
     Route::get('reports/office-summary', [OfficeReportController::class, 'show'])->name('reports.office_summary');
     Route::resource('employees', EmployeeController::class)->except(['create', 'edit']);
 
