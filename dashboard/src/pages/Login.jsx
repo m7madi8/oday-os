@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { C } from '../theme';
-import { isCanonicalUiOrigin } from '../lib/canonicalUrls';
 import { isDesktop } from '../lib/desktop';
 import { apiConfigurationError, getRuntimeServerUrl, isApiConfigured, persistServerUrl } from '../lib/env';
 import { precheckLogin } from '../lib/api/auth';
@@ -19,8 +18,6 @@ export function Login() {
   const [otp, setOtp] = useState('');
   const [needOtp, setNeedOtp] = useState(false);
   const desktop = isDesktop();
-  const lockServerConfig =
-    desktop && typeof window !== 'undefined' && isCanonicalUiOrigin(window.location.origin);
 
   async function onLogin(username, password) {
     const user = username.trim();
@@ -61,12 +58,9 @@ export function Login() {
       <LoginScreen
         onLogin={onLogin}
         onAuthenticated={applySession}
-        serverUrl={desktop && !lockServerConfig ? serverUrl : undefined}
-        onServerUrlChange={desktop && !lockServerConfig ? setServerUrl : undefined}
         otp={otp}
         onOtpChange={setOtp}
         showOtp={needOtp}
-        onToggleOtp={() => setNeedOtp((value) => !value)}
       />
     </div>
   );

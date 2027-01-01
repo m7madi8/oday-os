@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, Loader2, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import portrait from '../assets/owner-portrait-desktop.webp';
 import { isDesktop } from '../lib/desktop';
-import { isStandaloneDisplay } from '../lib/pwa/displayMode';
 import { revealFocusedField } from '../lib/pwa/viewport';
 import './LoginScreen.css';
 
@@ -12,48 +11,30 @@ const copy = {
     userLabel: 'اسم المستخدم',
     userPlaceholder: 'user@example.com',
     passwordLabel: 'كلمة المرور',
-    forgot: 'نسيت كلمة المرور؟',
-    forgotTitle: 'استعادة الدخول',
-    forgotBody: 'تواصل مع إدارة المكتب لإعادة تعيين كلمة المرور.',
     submit: 'تسجيل الدخول',
     submitting: 'جارٍ التحقق…',
     signedIn: 'تم تسجيل الدخول',
     otpLabel: 'رمز التحقق',
-    otpShow: 'لدي رمز تحقق',
-    otpHide: 'إخفاء رمز التحقق',
     errorRequired: 'الرجاء إدخال اسم المستخدم وكلمة المرور.',
     errorServer: 'أدخل عنوان خادم Laravel.',
     errorAuth: 'تعذر تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور.',
     showPassword: 'إظهار كلمة المرور',
     hidePassword: 'إخفاء كلمة المرور',
-    footer: 'خاص ومحمي',
-    downloadApp: 'تحميل التطبيق',
-    serverLabel: 'عنوان الخادم',
-    serverPlaceholder: 'http://127.0.0.1:8000',
   },
   en: {
     dir: 'ltr',
     userLabel: 'Username',
     userPlaceholder: 'user@example.com',
     passwordLabel: 'Password',
-    forgot: 'Forgot password?',
-    forgotTitle: 'Password help',
-    forgotBody: 'Contact the office administrator to reset your password.',
     submit: 'Sign in',
     submitting: 'Verifying…',
     signedIn: 'Signed in',
     otpLabel: 'Verification code',
-    otpShow: 'I have a verification code',
-    otpHide: 'Hide verification code',
     errorRequired: 'Enter your username and password.',
     errorServer: 'Enter the Laravel server address.',
     errorAuth: "Couldn't sign in. Check your username and password.",
     showPassword: 'Show password',
     hidePassword: 'Hide password',
-    footer: 'Private and secured',
-    downloadApp: 'Download the app',
-    serverLabel: 'Server address',
-    serverPlaceholder: 'http://127.0.0.1:8000',
   },
 };
 
@@ -71,12 +52,9 @@ export default function LoginScreen({
   onLogin,
   onAuthenticated,
   initialLang = 'ar',
-  serverUrl,
-  onServerUrlChange,
   otp,
   onOtpChange,
   showOtp = false,
-  onToggleOtp,
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -88,9 +66,8 @@ export default function LoginScreen({
   const lang = initialLang === 'en' ? 'en' : 'ar';
   const t = copy[lang];
   const ArrowIcon = t.dir === 'rtl' ? ArrowLeft : ArrowRight;
-  const showServer = typeof onServerUrlChange === 'function';
   const desktop = isDesktop();
-  const standalone = isStandaloneDisplay();
+  const otpRef = useRef(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -98,6 +75,12 @@ export default function LoginScreen({
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  useEffect(() => {
+    if (showOtp) {
+      otpRef.current?.focus();
+    }
+  }, [showOtp]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -147,25 +130,6 @@ export default function LoginScreen({
             </div>
 
             <form className="oe-form" onSubmit={handleSubmit} noValidate>
-              {showServer ? (
-                <div className="oe-field">
-                  <label htmlFor="oe-server">{t.serverLabel}</label>
-                  <div className="oe-input-wrap">
-                    <input
-                      id="oe-server"
-                      type="url"
-                      inputMode="url"
-                      dir="ltr"
-                      autoComplete="off"
-                      placeholder={t.serverPlaceholder}
-                      value={serverUrl}
-                      onChange={(e) => onServerUrlChange(e.target.value)}
-                      onFocus={revealFocusedField}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
               <div className="oe-field">
                 <label htmlFor="oe-user">{t.userLabel}</label>
                 <div className="oe-input-wrap">
@@ -188,16 +152,7 @@ export default function LoginScreen({
               </div>
 
               <div className="oe-field">
-                <div className="oe-field-row">
-                  <label htmlFor="oe-password">{t.passwordLabel}</label>
-                  <button
-                    type="button"
-                    className="oe-forgot"
-                    onClick={() => window.alert(`${t.forgotTitle}\n${t.forgotBody}`)}
-                  >
-                    {t.forgot}
-                  </button>
-                </div>
+                <label htmlFor="oe-password">{t.passwordLabel}</label>
                 <div className="oe-input-wrap has-toggle">
                   <input
                     id="oe-password"
@@ -226,6 +181,7 @@ export default function LoginScreen({
                   <label htmlFor="oe-otp">{t.otpLabel}</label>
                   <div className="oe-input-wrap">
                     <input
+                      ref={otpRef}
                       id="oe-otp"
                       type="text"
                       inputMode="numeric"
@@ -234,6 +190,7 @@ export default function LoginScreen({
                       value={otp}
                       onChange={(e) => onOtpChange?.(e.target.value)}
                       onFocus={revealFocusedField}
+                      required
                     />
                   </div>
                 </div>
@@ -267,27 +224,7 @@ export default function LoginScreen({
                   </>
                 ) : null}
               </button>
-
-              {onToggleOtp ? (
-                <button type="button" className="oe-otp-toggle" onClick={onToggleOtp}>
-                  {showOtp ? t.otpHide : t.otpShow}
-                </button>
-              ) : null}
             </form>
-
-            <p className="oe-footer">
-              {standalone ? null : (
-                <>
-                  <a className="oe-download-link" href="/download">
-                    {t.downloadApp}
-                  </a>
-                  <span className="oe-footer-sep" aria-hidden="true">
-                    ·
-                  </span>
-                </>
-              )}
-              <span>{t.footer}</span>
-            </p>
           </div>
         </div>
       </div>
