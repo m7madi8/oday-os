@@ -9,7 +9,6 @@ import './LoginScreen.css';
 const copy = {
   ar: {
     dir: 'rtl',
-    ownerRole: 'المؤسس والشريك الرئيسي',
     userLabel: 'اسم المستخدم',
     userPlaceholder: 'user@example.com',
     passwordLabel: 'كلمة المرور',
@@ -34,7 +33,6 @@ const copy = {
   },
   en: {
     dir: 'ltr',
-    ownerRole: 'FOUNDING PRINCIPAL',
     userLabel: 'Username',
     userPlaceholder: 'user@example.com',
     passwordLabel: 'Password',
@@ -139,7 +137,6 @@ export default function LoginScreen({
           <img src={portrait} alt="" width={520} height={752} decoding="async" fetchPriority="high" />
           <div className="oe-visual-caption">
             <p className="oe-visual-name">عدي أبو ضحى</p>
-            <p className="oe-visual-role">{t.ownerRole}</p>
           </div>
         </div>
 
