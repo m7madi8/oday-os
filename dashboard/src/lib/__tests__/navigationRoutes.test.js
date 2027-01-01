@@ -26,6 +26,7 @@ describe('existing navigation', () => {
   it('detects the public download route', () => {
     expect(isPublicDownloadPath('/download')).toBe(true);
     expect(isPublicDownloadPath('/download/')).toBe(true);
+    expect(isPublicDownloadPath('/download/login-preview')).toBe(true);
     expect(isPublicDownloadPath('/')).toBe(false);
   });
 

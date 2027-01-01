@@ -92,12 +92,11 @@ html.dc-scroll body {
 }
 
 .dc-hero__devices {
-  width: min(100%, 700px);
+  width: min(100%, 720px);
   margin-inline: auto;
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  min-height: clamp(200px, 48vw, 320px);
 }
 
 .dc-device-cluster {
@@ -133,9 +132,7 @@ html.dc-scroll body {
 }
 
 .dc-device--desktop {
-  --dc-login-scale: 0.46;
-  width: min(72vw, 480px);
-  aspect-ratio: 16 / 10;
+  width: min(72vw, 500px);
   z-index: 1;
   box-shadow:
     0 28px 64px rgba(0, 0, 0, 0.55),
@@ -143,10 +140,8 @@ html.dc-scroll body {
 }
 
 .dc-device--phone {
-  --dc-phone-w: clamp(100px, 22vw, 132px);
-  --dc-login-mobile-scale: calc(var(--dc-phone-w) / 390);
+  --dc-phone-w: clamp(108px, 24vw, 148px);
   width: var(--dc-phone-w);
-  aspect-ratio: 9 / 19.5;
   margin-inline-start: calc(var(--dc-phone-w) * var(--dc-phone-overlap-ratio) * -1);
   border-radius: 22px;
   padding: 6px;
@@ -174,16 +169,22 @@ html.dc-scroll body {
   position: relative;
   overflow: hidden;
   background: var(--black-950);
-  height: calc(100% - 32px);
+  container-type: inline-size;
+}
+
+.dc-device--desktop .dc-device__screen {
+  aspect-ratio: 1024 / 640;
 }
 
 .dc-device--phone .dc-device__screen {
-  height: 100%;
+  aspect-ratio: 390 / 844;
   border-radius: 16px;
 }
 
 .dc-device__screen iframe {
   position: absolute;
+  top: 0;
+  right: 0;
   border: 0;
   pointer-events: none;
   transform-origin: top right;
@@ -192,19 +193,15 @@ html.dc-scroll body {
 }
 
 .dc-device__screen--login-desktop iframe {
-  top: 0;
-  right: 0;
   width: 1024px;
   height: 640px;
-  transform: scale(var(--dc-login-scale, 0.48));
+  transform: scale(calc(100cqw / 1024px));
 }
 
 .dc-device__screen--login-mobile iframe {
-  top: 0;
-  right: 0;
   width: 390px;
-  height: 720px;
-  transform: scale(var(--dc-login-mobile-scale, 0.338));
+  height: 844px;
+  transform: scale(calc(100cqw / 390px));
 }
 
 .dc-device__screen iframe[src] {
@@ -435,17 +432,12 @@ html.dc-scroll body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dc-hero__devices {
-    min-height: clamp(240px, 34vw, 340px);
-  }
-
   .dc-device--desktop {
-    width: min(68vw, 500px);
-    --dc-login-scale: 0.488;
+    width: min(68vw, 520px);
   }
 
   .dc-device--phone {
-    --dc-phone-w: clamp(112px, 14vw, 136px);
+    --dc-phone-w: clamp(120px, 15vw, 148px);
     --dc-phone-overlap-ratio: 0.13;
   }
 }
@@ -456,12 +448,11 @@ html.dc-scroll body {
   }
 
   .dc-device--desktop {
-    width: 500px;
-    --dc-login-scale: 0.488;
+    width: 520px;
   }
 
   .dc-device--phone {
-    --dc-phone-w: 132px;
+    --dc-phone-w: 148px;
     --dc-phone-overlap-ratio: 0.14;
   }
 
@@ -476,19 +467,15 @@ html.dc-scroll body {
   }
 
   .dc-device--phone {
-    --dc-phone-w: min(52vw, 200px);
+    --dc-phone-w: min(58vw, 220px);
     --dc-phone-overlap-ratio: 0;
     margin-inline: auto;
-  }
-
-  .dc-hero__devices {
-    min-height: clamp(280px, 72vw, 380px);
   }
 }
 
 @media (max-width: 380px) {
   .dc-device--phone {
-    --dc-phone-w: min(46vw, 168px);
+    --dc-phone-w: min(62vw, 200px);
     --dc-phone-overlap-ratio: 0;
   }
 

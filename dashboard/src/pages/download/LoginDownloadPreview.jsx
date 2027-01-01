@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import LoginScreen from '../LoginScreen';
 import './login-download-preview.css';
 
@@ -9,6 +9,16 @@ export function LoginDownloadPreview() {
   const frame = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('frame') === 'mobile' ? 'mobile' : 'desktop';
+  }, []);
+
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('ldp-preview');
+    html.lang = 'ar';
+    html.dir = 'rtl';
+    return () => {
+      html.classList.remove('ldp-preview');
+    };
   }, []);
 
   return (
