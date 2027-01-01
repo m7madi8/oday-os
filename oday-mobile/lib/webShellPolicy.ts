@@ -17,8 +17,22 @@ export function getShellUiUrl() {
   return '';
 }
 
+function isGoogleOAuthUrl(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    return parsed.hostname === 'accounts.google.com' || parsed.hostname === 'oauth2.googleapis.com';
+  } catch {
+    return false;
+  }
+}
+
 export async function handleExternalUrl(url: string, stage: string) {
   if (allowedNavigationOrigin(url, stage)) return 'allow' as const;
+  if (isGoogleOAuthUrl(url)) {
+    await WebBrowser.openBrowserAsync(url, { showInRecents: true });
+    return 'deny' as const;
+  }
   const canOpen = await Linking.canOpenURL(url);
   if (canOpen) {
     await WebBrowser.openBrowserAsync(url);

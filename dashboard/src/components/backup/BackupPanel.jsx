@@ -26,6 +26,7 @@ import {
 } from '../../lib/backup/localSync';
 import { syncDesktopLocalBackups } from '../../lib/backup/desktopLocalSync';
 import { onApiOnline } from '../../lib/api/client';
+import { openAuthorizationUrl } from '../../lib/oauth/openAuthorizationUrl';
 
 function StatusChip({ ok, label }) {
   const color = ok ? C.emerald : C.burgundy;
@@ -90,6 +91,24 @@ export function BackupPanel() {
       showToast(error.message || 'تعذر المزامنة المحلية', 'error');
     }
   }, [apiReady, runs, queryClient, desktop, settings?.local_folder_path, settings?.local_mode]);
+
+  const refreshGoogleConnection = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['backup-settings'] });
+    queryClient.invalidateQueries({ queryKey: ['backup-runs'] });
+  }, [queryClient]);
+
+  useEffect(() => {
+    const onOAuthComplete = () => refreshGoogleConnection();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshGoogleConnection();
+    };
+    window.addEventListener('oday:backup-oauth-complete', onOAuthComplete);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('oday:backup-oauth-complete', onOAuthComplete);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refreshGoogleConnection]);
 
   useEffect(() => {
     if (!apiReady) return undefined;
@@ -226,11 +245,23 @@ export function BackupPanel() {
             ) : (
               <button
                 type="button"
-                className="rounded-lg px-3 py-2 text-sm min-h-10"
+                disabled={busy === 'google'}
+                className="rounded-lg px-3 py-2 text-sm min-h-10 disabled:opacity-50"
                 style={{ background: C.sidebar, color: C.sidebarTitle }}
                 onClick={async () => {
-                  const { url } = await connectBackupGoogle();
-                  if (url) window.location.href = url;
+                  setBusy('google');
+                  try {
+                    const { url } = await connectBackupGoogle();
+                    if (!url) throw new Error('لم يُرجع الخادم رابط التفويض.');
+                    const mode = await openAuthorizationUrl(url);
+                    if (mode === 'desktop-external' || mode === 'mobile-external') {
+                      showToast('أكمل تسجيل الدخول في المتصفح ثم عد إلى ODAY OS', 'ok');
+                    }
+                  } catch (error) {
+                    showToast(error.message || 'تعذر بدء ربط Google Drive', 'error');
+                  } finally {
+                    setBusy('');
+                  }
                 }}
               >
                 ربط Google Drive

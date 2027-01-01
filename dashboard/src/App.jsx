@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { C, FONT_BODY, PAGE_META, YEARS, getPalette } from './theme';
 import { NAV_GROUPS } from './lib/navigation';
 import { BrandLogo } from './components/BrandLogo';
@@ -58,6 +59,7 @@ const devChequeGallery = import.meta.env.DEV
 
 export default function App() {
   const { ready: authReady, session } = useAuth();
+  const queryClient = useQueryClient();
   const desktop = isDesktop();
   const [page, setPage] = useState(() => pageIdFromPath(getAppPath()) || 'dashboard');
   const [projectDetailId, setProjectDetailId] = useState(null);
@@ -236,15 +238,19 @@ export default function App() {
     if (backup === 'google-connected') {
       setPage('settings');
       showToast('تم ربط Google Drive بنجاح', 'ok');
+      queryClient.invalidateQueries({ queryKey: ['backup-settings'] });
+      window.dispatchEvent(new Event('oday:backup-oauth-complete'));
     } else if (backup === 'google-error') {
       setPage('settings');
       showToast('تعذر إكمال ربط Google Drive', 'error');
+      queryClient.invalidateQueries({ queryKey: ['backup-settings'] });
     }
     if (params.get('section') === 'backup') {
       setPage('settings');
     }
-    window.history.replaceState({}, '', window.location.pathname);
-  }, []);
+    const clean = `${window.location.pathname}${window.location.hash || ''}`;
+    window.history.replaceState({}, '', clean);
+  }, [queryClient]);
 
   useEffect(() => {
     const lang = office.language === 'en' ? 'en' : 'ar';
