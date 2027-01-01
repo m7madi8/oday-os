@@ -1,0 +1,24 @@
+/* Isolated login preview for /download iframes (no app chrome). */
+.ldp {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--black-950, #111210);
+  overflow: hidden;
+}
+
+.ldp .oe {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.ldp--mobile {
+  width: 390px;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.ldp--desktop {
+  width: 1024px;
+  max-width: 100%;
+  margin-inline: auto;
+}

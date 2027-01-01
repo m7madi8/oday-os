@@ -41,6 +41,7 @@ import { UpdateListener } from './components/UpdateListener';
 import { showToast } from './lib/toast';
 import {
   getAppPath,
+  isLoginDownloadPreviewPath,
   isPublicDownloadPath,
   navigateApp,
   pageIdFromPath,
@@ -52,6 +53,7 @@ import {
   subscribeAppRoute,
 } from './lib/routing/appRoutes';
 import { DownloadCenter } from './pages/download/DownloadCenter';
+import { LoginDownloadPreview } from './pages/download/LoginDownloadPreview';
 
 const devChequePreview = import.meta.env.DEV
   && typeof window !== 'undefined'
@@ -261,6 +263,10 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
   }, [office.language]);
+
+  if (isLoginDownloadPreviewPath(routePath)) {
+    return <LoginDownloadPreview />;
+  }
 
   if (isPublicDownloadPath(routePath)) {
     return <DownloadCenter />;

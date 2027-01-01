@@ -83,6 +83,14 @@ html.dc-scroll body {
   padding: clamp(0.5rem, 2vw, 1rem) 0 clamp(1.25rem, 3vw, 2rem);
 }
 
+.dc-showcase__caption {
+  margin: 0 0 clamp(0.65rem, 2vw, 1rem);
+  font-size: clamp(0.78rem, 2.5vw, 0.88rem);
+  color: var(--dc-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
 .dc-hero__devices {
   width: min(100%, 700px);
   margin-inline: auto;
@@ -125,6 +133,7 @@ html.dc-scroll body {
 }
 
 .dc-device--desktop {
+  --dc-login-scale: 0.46;
   width: min(72vw, 480px);
   aspect-ratio: 16 / 10;
   z-index: 1;
@@ -135,6 +144,7 @@ html.dc-scroll body {
 
 .dc-device--phone {
   --dc-phone-w: clamp(100px, 22vw, 132px);
+  --dc-login-mobile-scale: calc(var(--dc-phone-w) / 390);
   width: var(--dc-phone-w);
   aspect-ratio: 9 / 19.5;
   margin-inline-start: calc(var(--dc-phone-w) * var(--dc-phone-overlap-ratio) * -1);
@@ -174,15 +184,27 @@ html.dc-scroll body {
 
 .dc-device__screen iframe {
   position: absolute;
-  inset: 0;
-  width: 200%;
-  height: 200%;
   border: 0;
   pointer-events: none;
   transform-origin: top right;
-  transform: scale(0.5);
   opacity: 0;
   transition: opacity 0.6s ease;
+}
+
+.dc-device__screen--login-desktop iframe {
+  top: 0;
+  right: 0;
+  width: 1024px;
+  height: 640px;
+  transform: scale(var(--dc-login-scale, 0.48));
+}
+
+.dc-device__screen--login-mobile iframe {
+  top: 0;
+  right: 0;
+  width: 390px;
+  height: 720px;
+  transform: scale(var(--dc-login-mobile-scale, 0.338));
 }
 
 .dc-device__screen iframe[src] {
@@ -192,11 +214,17 @@ html.dc-scroll body {
 .dc-device__fallback {
   position: absolute;
   inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dc-device__fallback img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: top;
-  z-index: -1;
+  object-position: top center;
 }
 
 .dc-btn {
@@ -413,6 +441,7 @@ html.dc-scroll body {
 
   .dc-device--desktop {
     width: min(68vw, 500px);
+    --dc-login-scale: 0.488;
   }
 
   .dc-device--phone {
@@ -428,6 +457,7 @@ html.dc-scroll body {
 
   .dc-device--desktop {
     width: 500px;
+    --dc-login-scale: 0.488;
   }
 
   .dc-device--phone {
@@ -440,10 +470,26 @@ html.dc-scroll body {
   }
 }
 
+@media (max-width: 520px) {
+  .dc-device--desktop {
+    display: none;
+  }
+
+  .dc-device--phone {
+    --dc-phone-w: min(52vw, 200px);
+    --dc-phone-overlap-ratio: 0;
+    margin-inline: auto;
+  }
+
+  .dc-hero__devices {
+    min-height: clamp(280px, 72vw, 380px);
+  }
+}
+
 @media (max-width: 380px) {
   .dc-device--phone {
-    --dc-phone-w: 96px;
-    --dc-phone-overlap-ratio: 0.1;
+    --dc-phone-w: min(46vw, 168px);
+    --dc-phone-overlap-ratio: 0;
   }
 
   .dc-btn__inner {

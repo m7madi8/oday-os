@@ -134,5 +134,11 @@ export { parseClientDetailId, parseProjectDetailId, pathForClient, pathForProjec
 /** @param {string} path */
 export function isPublicDownloadPath(path) {
   const normalized = (path || '/').split('?')[0].replace(/\/+$/, '') || '/';
-  return normalized === '/download';
+  return normalized === '/download' || normalized === '/download/login-preview';
+}
+
+/** @param {string} path */
+export function isLoginDownloadPreviewPath(path) {
+  const normalized = (path || '/').split('?')[0].replace(/\/+$/, '') || '/';
+  return normalized === '/download/login-preview';
 }

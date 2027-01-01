@@ -11,10 +11,10 @@ import { FONT_BODY, FONT_HEAD } from '../../theme';
 import { IosInstallGuide } from './IosInstallGuide';
 import './DownloadCenter.css';
 
-const MOBILE_SHOT = '/download/app-mobile.png';
-
-const SHELL_URL =
-  import.meta.env.PROD ? PRODUCTION_CANONICAL_UI_URL : 'https://oday-os-two.vercel.app/';
+const LOGIN_PREVIEW_DESKTOP = '/download/login-preview?frame=desktop';
+const LOGIN_PREVIEW_MOBILE = '/download/login-preview?frame=mobile';
+const FALLBACK_DESKTOP = '/download/login-desktop.png';
+const FALLBACK_MOBILE = '/download/login-mobile.png';
 
 function platformLabel(id) {
   if (id === 'windows') return 'Windows';
@@ -87,7 +87,7 @@ function PlatformCard({ id, manifest, loading, error, recommended }) {
       onAction = () => setGuideOpen(true);
     }
   } else {
-    href = web?.url || SHELL_URL;
+    href = web?.url || PRODUCTION_CANONICAL_UI_URL;
     actionLabel = 'فتح التطبيق';
   }
 
@@ -211,7 +211,8 @@ export function DownloadCenter() {
       <main className="dc-main">
         <h1 className="dc-sr-only">تحميل ODAY OS</h1>
 
-        <section className="dc-showcase" aria-label="معاينة الواجهة">
+        <section className="dc-showcase" aria-label="معاينة شاشة تسجيل الدخول">
+          <p className="dc-showcase__caption">تسجيل الدخول — نفس الواجهة على الحاسوب والجوال</p>
           <div className="dc-hero__devices" aria-hidden="true">
             <div className="dc-device-cluster">
               <div className="dc-device dc-device--desktop">
@@ -220,27 +221,33 @@ export function DownloadCenter() {
                   <span />
                   <span />
                 </div>
-                <div className="dc-device__screen">
+                <div className="dc-device__screen dc-device__screen--login-desktop">
                   <iframe
-                    src={SHELL_URL}
-                    title=""
+                    src={LOGIN_PREVIEW_DESKTOP}
+                    title="معاينة تسجيل الدخول — حاسوب"
                     tabIndex={-1}
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
                   />
-                  <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
+                  <picture className="dc-device__fallback">
+                    <source media="(min-width: 640px)" srcSet={FALLBACK_DESKTOP} />
+                    <img src={FALLBACK_DESKTOP} alt="" loading="lazy" decoding="async" />
+                  </picture>
                 </div>
               </div>
               <div className="dc-device dc-device--phone">
-                <div className="dc-device__screen">
+                <div className="dc-device__screen dc-device__screen--login-mobile">
                   <iframe
-                    src={SHELL_URL}
-                    title=""
+                    src={LOGIN_PREVIEW_MOBILE}
+                    title="معاينة تسجيل الدخول — جوال"
                     tabIndex={-1}
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
                   />
-                  <img src={MOBILE_SHOT} alt="" className="dc-device__fallback" loading="lazy" decoding="async" />
+                  <picture className="dc-device__fallback">
+                    <source media="(max-width: 639px)" srcSet={FALLBACK_MOBILE} />
+                    <img src={FALLBACK_MOBILE} alt="" loading="lazy" decoding="async" />
+                  </picture>
                 </div>
               </div>
             </div>
