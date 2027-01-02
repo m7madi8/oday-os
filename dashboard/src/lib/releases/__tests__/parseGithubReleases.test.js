@@ -183,3 +183,20 @@ describe('parseGithubReleases', () => {
     expect(manifest.android?.fileName).toContain('1.2.0');
   });
 });
+
+describe('platform-scoped releases', () => {
+  it('never selects a foreign-platform asset even if its version is higher', () => {
+    const asset = (name) => ({name, browser_download_url: 'https://example.com/'+name, size: 100, state: 'uploaded'});
+    const release = (tag_name, assets) => ({tag_name, draft: false, prerelease: false, html_url: 'https://example.com/'+tag_name, assets});
+    const manifest = parseGithubReleases([
+      release('android-v9.0.0', [asset('ODAY-OS-Setup.exe'), asset('latest.yml'), asset('ODAY-OS-9.0.0-vc5-production.apk')]),
+      release('desktop-v1.2.1', [asset('ODAY-OS-Setup.exe'), asset('latest.yml'), asset('ODAY-OS-99.0.0-vc999-production.apk')]),
+      release('v1.2.0', [asset('ODAY-OS-Setup.exe'), asset('latest.yml'), asset('ODAY-OS-1.2.0-vc4-production.apk')]),
+    ]);
+    expect(manifest.windows.tag).toBe('desktop-v1.2.1');
+    expect(manifest.windows.version).toBe('1.2.1');
+    expect(manifest.android.tag).toBe('android-v9.0.0');
+    expect(manifest.android.versionCode).toBe(5);
+    expect(versionFromTag('android-v9.0.0')).toBe('9.0.0');
+  });
+});

@@ -3,7 +3,9 @@ const WIN_YML = /^latest\.yml$/i;
 const ANDROID_APK = /\.apk$/i;
 const ANDROID_VERSION_IN_NAME = /ODAY-OS-(\d+\.\d+\.\d+)/i;
 const ANDROID_VC_IN_NAME = /-vc(\d+)(?:-|\.)/i;
-const DESKTOP_TAG = /^(desktop-v|v)\d+\.\d+\.\d+/i;
+const DESKTOP_TAG = /^desktop-v/i;
+const ANDROID_TAG = /^android-v/i;
+const LEGACY_MOBILE_TAG = /^v\d+\.\d+\.\d+-(?:mobile|android)(?:$|[-.])/i;
 
 /**
  * @param {string} tag
@@ -11,8 +13,7 @@ const DESKTOP_TAG = /^(desktop-v|v)\d+\.\d+\.\d+/i;
  */
 export function versionFromTag(tag) {
   const raw = String(tag || '').trim();
-  if (raw.startsWith('desktop-v')) return raw.slice('desktop-v'.length);
-  return raw.startsWith('v') ? raw.slice(1) : raw;
+  return raw.replace(/^(?:desktop-|android-)?v/i, '');
 }
 
 /**
@@ -49,6 +50,9 @@ export function parseGithubReleases(releases) {
   const forAndroid = [...(releases || [])].filter((r) => r && !r.draft);
 
   for (const release of stable) {
+    // Explicit platform tags are authoritative. Keep historical mixed v* releases
+    // eligible so installed Windows clients are never offered a downgrade.
+    if (ANDROID_TAG.test(release.tag_name) || LEGACY_MOBILE_TAG.test(release.tag_name)) continue;
     const assets = release.assets || [];
     const exe = assets.find((a) => WIN_EXE.test(a.name) && a.state === 'uploaded');
     if (!exe?.browser_download_url) continue;
@@ -75,7 +79,8 @@ export function parseGithubReleases(releases) {
       windows = candidate;
       continue;
     }
-    if (versionDelta === 0 && candidate.hasUpdater && !windows.hasUpdater) {
+    if (versionDelta === 0 && ((candidate.hasUpdater && !windows.hasUpdater)
+      || (candidate.hasUpdater === windows.hasUpdater && candidate.desktopTag && !windows.desktopTag))) {
       windows = candidate;
     }
   }
@@ -86,6 +91,7 @@ export function parseGithubReleases(releases) {
   }
 
   for (const release of forAndroid) {
+    if (DESKTOP_TAG.test(release.tag_name)) continue;
     const assets = release.assets || [];
     const apk = assets.find(
       (a) => ANDROID_APK.test(a.name) && a.state === 'uploaded' && !/debug/i.test(a.name),

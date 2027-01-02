@@ -1,15 +1,16 @@
 {
-  "generatedAt": "2026-12-31T22:40:00.000Z",
+  "generatedAt": "2027-01-02T16:30:09.000Z",
   "platforms": {
     "windows": {
-      "version": "1.2.0",
-      "tag": "v1.2.0",
+      "version": "1.2.1",
+      "tag": "desktop-v1.2.1",
       "fileName": "ODAY-OS-Setup.exe",
-      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/v1.2.0/ODAY-OS-Setup.exe",
-      "sizeBytes": 85795944,
+      "downloadUrl": "https://github.com/m7madi8/oday-os/releases/download/desktop-v1.2.1/ODAY-OS-Setup.exe",
+      "sizeBytes": 85996183,
       "architecture": "x64",
-      "publishedAt": "2027-01-01T12:37:30.000Z",
-      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/v1.2.0"
+      "publishedAt": "2027-01-02T16:30:09.000Z",
+      "releasePageUrl": "https://github.com/m7madi8/oday-os/releases/tag/desktop-v1.2.1",
+      "sha256": "bf963f1db62cf1ce28c7c86fcd0cf8740c940966114e39248f84308681da23e5"
     },
     "android": {
       "version": "1.2.0",
