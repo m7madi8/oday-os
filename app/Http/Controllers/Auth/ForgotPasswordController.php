@@ -60,6 +60,10 @@ class ForgotPasswordController extends Controller
         $user = MultiDB::hasUser(['email' => $request->input('email')]);
 
         $this->validateEmail($request);
+        if ($user && app(\App\Services\Oday\Security\AccountSecurity::class)->account($user->id)) {
+            if ($request->ajax()) return response()->json(['message' => 'Reset link sent to your email.', 'status' => true], 201);
+            return back()->with('status', 'Use ODAY OS account recovery.');
+        }
 
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we

@@ -6,6 +6,8 @@ import { BrandLogo } from './components/BrandLogo';
 import { Sidebar, TopBar, DesktopTitleBar, BottomNav } from './components/Chrome';
 import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
+import { AccountSecurity, SupportWorkspace } from './pages/AccountSecurity';
+import { AccountRecovery } from './pages/AccountRecovery';
 import { SessionPanel } from './pages/SessionPanel';
 import { Invoices } from './pages/Invoices';
 import { AiAssistant } from './pages/AiAssistant';
@@ -65,6 +67,13 @@ const devChequeGallery = import.meta.env.DEV
   && new URLSearchParams(window.location.search).get('chequeGallery') === '1';
 
 export default function App() {
+  const { session } = useAuth();
+  if (window.location.pathname === '/account-recovery') return <AccountRecovery />;
+  if (session?.user?.role === 'support' && !isPublicDownloadPath(getAppPath())) return <SupportWorkspace />;
+  return <BusinessApp />;
+}
+
+function BusinessApp() {
   const { ready: authReady, session } = useAuth();
   const queryClient = useQueryClient();
   const desktop = isDesktop();
@@ -505,6 +514,7 @@ export default function App() {
               ) : page === 'settings' ? (
                 <>
                   <SessionPanel />
+                  {session?.user?.role === 'owner' && <AccountSecurity />}
                   {!officeReady ? <div role="status" className="os-surface p-5">جارِ تحميل إعدادات المكتب من الخادم…</div> : <Settings
                     settings={office}
                     onChange={(value) => {

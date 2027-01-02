@@ -10,6 +10,8 @@ return [
     'firm' => 'Oday Abu Doha Architects',
     'product' => 'لوحة التحكم — عدي أبو ضحى',
     'dashboard_url' => rtrim(env('ODAY_DASHBOARD_URL', env('REACT_URL', 'http://localhost:5173')), '/'),
+    'account_security_enabled' => env('ODAY_ACCOUNT_SECURITY_ENABLED', false),
+    'account_security_email_enabled' => env('ODAY_ACCOUNT_SECURITY_EMAIL_ENABLED', false),
     'dashboard_token' => env('ODAY_DASHBOARD_TOKEN', ''),
     'cors' => [
         // Comma-separated browser origins (e.g. Vercel preview + production). Never put secrets here.

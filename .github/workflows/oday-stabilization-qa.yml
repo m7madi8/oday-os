@@ -77,6 +77,26 @@ jobs:
           php artisan db:seed --force --no-interaction
       - name: Verify the isolated QA target and high-risk changes
         run: |
-          php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --filter 'QaAuditIsolationTest|ExpenseIdempotencyTest|ClientProjectApiTest|FinancialMysqlVerificationTest|ConcurrentChequeClearTest|OfficeReportAggregationTest' --testdox
+          php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --filter 'QaAuditIsolationTest|ExpenseIdempotencyTest|ClientProjectApiTest|FinancialMysqlVerificationTest|ConcurrentChequeClearTest|OfficeReportAggregationTest|AccountSecurityTest' --testdox
       - name: Full isolated QA
         run: php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --testdox
+
+  client-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dashboard tests and build
+        working-directory: dashboard
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Android shell tests
+        working-directory: oday-mobile
+        run: |
+          npm ci
+          npm test

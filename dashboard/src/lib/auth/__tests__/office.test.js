@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   isOfficeLogin,
   tryLocalOfficeSession,
@@ -11,6 +11,7 @@ describe('office local login gate', () => {
 
   afterEach(() => {
     import.meta.env.VITE_ODAY_LOCAL_LOGIN = previousFlag;
+    vi.unstubAllEnvs();
   });
 
   it('allows oday/oday only when VITE_ODAY_LOCAL_LOGIN is true', () => {
@@ -24,6 +25,12 @@ describe('office local login gate', () => {
     import.meta.env.VITE_ODAY_LOCAL_LOGIN = '';
     expect(isLocalOfficeLoginEnabled()).toBe(false);
     expect(isOfficeLogin('oday', 'oday')).toBe(false);
+    expect(tryLocalOfficeSession('oday', 'oday')).toBe(null);
+  });
+
+  it('never accepts demo credentials in a production build', () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_ODAY_LOCAL_LOGIN', 'true');
     expect(tryLocalOfficeSession('oday', 'oday')).toBe(null);
   });
 

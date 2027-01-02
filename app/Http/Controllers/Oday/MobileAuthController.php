@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Utils\Ninja;
 use App\Utils\Traits\MakesHash;
 use App\Utils\TruthSource;
+use App\Services\Oday\Security\AccountSecurity;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,24 +34,8 @@ class MobileAuthController extends Controller
             'email' => 'required|string|max:255',
         ]);
 
-        $started = microtime(true);
-        $methods = ['password'];
-
-        $user = $this->findOfficeUser((string) $request->input('email'));
-
-        if ($user && $user->google_2fa_secret) {
-            $methods[] = 'totp';
-        }
-
-        $elapsed = (microtime(true) - $started) * 1000;
-        if ($elapsed < 250) {
-            usleep((int) ((250 - $elapsed) * 1000));
-        }
-
-        return response()->json([
-            'methods' => $methods,
-            'totp_required' => in_array('totp', $methods, true),
-        ]);
+        // Never disclose account existence or MFA status before password proof.
+        return response()->json(['methods' => ['password'], 'totp_required' => false]);
     }
 
     public function login(Request $request): JsonResponse
@@ -58,12 +44,47 @@ class MobileAuthController extends Controller
             'email' => 'required|string|max:255',
             'password' => 'required|string|max:1000',
             'one_time_password' => 'nullable|string|max:32',
+            'enroll_mfa' => 'nullable|boolean',
         ]);
 
         $user = $this->findOfficeUser((string) $request->input('email'));
 
-        if (! $user || ! Hash::check((string) $request->input('password'), (string) $user->password)) {
+        if (!$user) {
+            // Equivalent expensive check for unknown identifiers.
+            Hash::check((string) $request->input('password'), '$2y$10$PTB2ZjeS2vPxSqVJV55OqOfO0kVMkqLdyQde18MR.ybtpDZOOJlwi');
+            app(AccountSecurity::class)->event(null, 'login_failed', false);
             return response()->json(['message' => 'بيانات الدخول غير صحيحة'], 401);
+        }
+        $security = app(AccountSecurity::class);
+        if ($security->account($user->id)) {
+            return DB::transaction(function () use ($request, $user, $security) {
+                $managed = DB::table('oday_security_accounts')->where('user_id', $user->id)->lockForUpdate()->first();
+                return $this->authenticate($request, $user->fresh(), $security, $managed);
+            });
+        }
+        return $this->authenticate($request, $user, $security, null);
+    }
+
+    private function authenticate(Request $request, User $user, AccountSecurity $security, ?object $managed): JsonResponse
+    {
+        if (! Hash::check((string) $request->input('password'), (string) $user->password)) {
+            $security->event($managed, 'login_failed', false);
+            return response()->json(['message' => 'بيانات الدخول غير صحيحة'], 401);
+        }
+        if ($managed && $managed->must_set_password) {
+            return response()->json(['message' => 'يرجى تعيين كلمة المرور من رابط البريد الإلكتروني.', 'activation_required' => true], 403);
+        }
+        if ($managed && $managed->role === 'support' && !$user->google_2fa_secret) {
+            if ($request->boolean('enroll_mfa')) {
+                $codes = $security->finishMfa($user, (string) $request->input('one_time_password'));
+                if (!$codes) return response()->json(['message' => 'رمز التحقق غير صحيح'], 422);
+                // No session until the next login with MFA.
+                return response()->json(['mfa_enrolled' => true, 'recovery_codes' => $codes], 409)->header('Cache-Control', 'no-store');
+            }
+            return response()->json([
+                'message' => 'يلزم إعداد المصادقة الثنائية.',
+                'mfa_setup_required' => true, 'secret' => $security->startMfa($user),
+            ], 409)->header('Cache-Control', 'no-store');
         }
 
         if ($user->google_2fa_secret) {
@@ -76,7 +97,8 @@ class MobileAuthController extends Controller
             }
 
             $google2fa = new Google2FA();
-            if (! $google2fa->verifyKey(decrypt($user->google_2fa_secret), $otp)) {
+            if (! ($managed ? $security->verifyMfa($user, $otp) : $google2fa->verifyKey(decrypt($user->google_2fa_secret), $otp))) {
+                $security->event($managed, 'mfa_failed', false);
                 return response()->json(['message' => 'رمز التحقق غير صحيح'], 422);
             }
         }
@@ -85,6 +107,7 @@ class MobileAuthController extends Controller
 
         $companyUser = CompanyUser::query()
             ->where('user_id', $user->id)
+            ->when($managed, fn ($query) => $query->where('company_id', $managed->company_id))
             ->where('is_locked', false)
             ->first();
 
@@ -101,6 +124,8 @@ class MobileAuthController extends Controller
             return response()->json(['message' => 'تعذر إصدار رمز الدخول'], 500);
         }
 
+        $returnedToken = $managed ? $security->session($user, $company->id, $token, $request) : $token->token;
+        $security->event($managed, 'login_success', true, $token->id);
         $truth = app()->make(TruthSource::class);
         $truth->setCompanyUser($companyUser);
         $truth->setUser($user);
@@ -112,15 +137,16 @@ class MobileAuthController extends Controller
         $settings = $company->settings;
 
         return response()->json([
-            'token' => $token->token,
+            'token' => $returnedToken,
             'user' => [
                 'id' => $this->encodePrimaryKey($user->id),
                 'email' => $user->email,
                 'first_name' => $user->first_name ?: '',
                 'last_name' => $user->last_name ?: '',
-                'is_admin' => (bool) $companyUser->is_admin,
-                'is_owner' => (bool) $companyUser->is_owner,
-                'permissions' => (string) ($companyUser->permissions ?: ''),
+                'role' => $managed->role ?? null,
+                'is_admin' => $managed && $managed->role === 'support' ? false : (bool) $companyUser->is_admin,
+                'is_owner' => $managed && $managed->role === 'support' ? false : (bool) $companyUser->is_owner,
+                'permissions' => $managed && $managed->role === 'support' ? '' : (string) ($companyUser->permissions ?: ''),
             ],
             'company' => [
                 'id' => $this->encodePrimaryKey($company->id),
@@ -132,6 +158,14 @@ class MobileAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        $security = app(AccountSecurity::class);
+        $managed = $security->account(auth()->id());
+        if ($managed) {
+            $token = app(TruthSource::class)->getCompanyToken();
+            $security->revokeSession(auth()->id(), $token->id);
+            $security->event($managed, 'session_revoked', true, $token->id);
+            return response()->json(['message' => 'تم تسجيل الخروج']);
+        }
         $presented = (string) $request->header('X-API-TOKEN', '');
         if ($presented !== '') {
             $token = CompanyToken::query()->where('token', $presented)->first();
@@ -147,6 +181,7 @@ class MobileAuthController extends Controller
     {
         /** @var User $user */
         $user = auth()->user();
+        $managed = app(AccountSecurity::class)->account($user->id);
         $company = $user->company();
         $companyUser = $user->co_user();
         $settings = $company->settings;
@@ -157,9 +192,10 @@ class MobileAuthController extends Controller
                 'email' => $user->email,
                 'first_name' => $user->first_name ?: '',
                 'last_name' => $user->last_name ?: '',
-                'is_admin' => (bool) $companyUser->is_admin,
-                'is_owner' => (bool) $companyUser->is_owner,
-                'permissions' => (string) ($companyUser->permissions ?: ''),
+                'role' => $managed->role ?? null,
+                'is_admin' => $managed && $managed->role === 'support' ? false : (bool) $companyUser->is_admin,
+                'is_owner' => $managed && $managed->role === 'support' ? false : (bool) $companyUser->is_owner,
+                'permissions' => $managed && $managed->role === 'support' ? '' : (string) ($companyUser->permissions ?: ''),
             ],
             'company' => [
                 'id' => $this->encodePrimaryKey($company->id),
@@ -191,11 +227,12 @@ class MobileAuthController extends Controller
         }
 
         $matchUsername = function () use ($identifier) {
-            return User::query()
+            $matches = User::query()
                 ->where('is_deleted', 0)
                 ->whereNull('deleted_at')
-                ->where('email', 'like', $identifier.'@%')
-                ->first();
+                ->whereRaw("LOWER(email) LIKE ? ESCAPE '!'", [str_replace(['!', '%', '_'], ['!!', '!%', '!_'], strtolower($identifier)).'@%'])
+                ->limit(2)->get();
+            return $matches->count() === 1 ? $matches->first() : null;
         };
 
         if (! config('ninja.db.multi_db_enabled')) {

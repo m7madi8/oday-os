@@ -161,7 +161,7 @@ export async function api(path, options = {}) {
   }
 
   const method = (options.method ?? 'GET').toUpperCase();
-  if (token && method !== 'GET' && method !== 'HEAD' && !String(path).includes('/api/backup/')) {
+  if (token && method !== 'GET' && method !== 'HEAD' && !String(path).includes('/api/backup/') && !String(path).includes('/api/oday/security/')) {
     void import('../backup/changeNotify.js').then((mod) => mod.scheduleBackupChangeNotify());
   }
 

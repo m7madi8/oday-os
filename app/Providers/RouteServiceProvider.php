@@ -54,9 +54,23 @@ class RouteServiceProvider extends ServiceProvider
                 ->where('id', $this->decodePrimaryKey($value))->firstOrFail();
         });
 
+        RateLimiter::for('oday-login', function (Request $request) {
+            return [
+                Limit::perMinute(20)->by('ip:'.$request->ip()),
+                Limit::perMinute(8)->by('identity:'.hash('sha256', strtolower(trim((string) $request->input('email'))))),
+            ];
+        });
+        RateLimiter::for('oday-security-public', function (Request $request) {
+            return [
+                Limit::perMinute(12)->by('ip:'.$request->ip()),
+                Limit::perMinute(4)->by('account:'.hash('sha256', strtolower(trim((string) $request->input('email', $request->ip()))))),
+            ];
+        });
+        RateLimiter::for('oday-security', fn (Request $request) => Limit::perMinute(30)->by(hash('sha256', (string) $request->header('X-API-TOKEN'))));
+
         RateLimiter::for('login', function (Request $request) {
             if (Ninja::isSelfHost()) {
-                return Limit::none();
+                return app()->environment('testing') ? Limit::none() : Limit::perMinute(20)->by($request->ip());
             } else {
                 return [
                     Limit::perMinute(4)->by($request->ip()),
@@ -67,7 +81,7 @@ class RouteServiceProvider extends ServiceProvider
 
         RateLimiter::for('precheck', function (Request $request) {
             if (Ninja::isSelfHost()) {
-                return Limit::none();
+                return app()->environment('testing') ? Limit::none() : Limit::perMinute(20)->by($request->ip());
             } else {
                 return [
                     Limit::perMinute(4)->by($request->ip()),

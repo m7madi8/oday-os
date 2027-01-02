@@ -8,6 +8,7 @@ use App\Http\Controllers\Oday\DesktopUpdateController;
 use App\Http\Controllers\OdayDashboardController;
 use App\Http\Controllers\Oday\MobileAiController;
 use App\Http\Controllers\Oday\MobileAuthController;
+use App\Http\Controllers\Oday\AccountSecurityController;
 use App\Http\Controllers\Oday\MobileChequeController;
 use App\Http\Controllers\Oday\MobileDeadDebtController;
 use App\Http\Controllers\Oday\MobileDocumentController;
@@ -49,7 +50,7 @@ Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:60,1'])->group(fu
     });
 });
 
-Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:login', 'email_db'])->group(function () {
+Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:oday-login', 'email_db'])->group(function () {
     Route::post('login/precheck', [MobileAuthController::class, 'precheck']);
     Route::post('login', [MobileAuthController::class, 'login']);
 });
@@ -84,4 +85,21 @@ Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:api', 'token_auth
     Route::put('dead-debts/{deadDebt}', [MobileDeadDebtController::class, 'update']);
     Route::delete('dead-debts/{deadDebt}', [MobileDeadDebtController::class, 'destroy']);
     Route::get('projects/{project}/profit', [MobileProjectProfitController::class, 'show']);
+});
+
+Route::prefix('api/oday/security')->middleware(['api', 'throttle:oday-security-public', 'email_db'])->group(function () {
+    Route::get('availability', [AccountSecurityController::class, 'availability']);
+    Route::post('recovery/request', [AccountSecurityController::class, 'requestRecovery']);
+    Route::post('recovery/reset', [AccountSecurityController::class, 'reset']);
+});
+Route::prefix('api/oday/security')->middleware(['api', 'throttle:oday-security', 'token_auth', 'locale'])->group(function () {
+    Route::get('account', [AccountSecurityController::class, 'account']);
+    Route::post('password', [AccountSecurityController::class, 'password']);
+    Route::post('sessions/revoke', [AccountSecurityController::class, 'revoke']);
+    Route::post('mfa/start', [AccountSecurityController::class, 'startMfa']);
+    Route::post('mfa/finish', [AccountSecurityController::class, 'finishMfa']);
+    Route::post('support/grant', [AccountSecurityController::class, 'grant']);
+    Route::post('support/revoke', [AccountSecurityController::class, 'revokeGrant']);
+    Route::get('diagnostics', [AccountSecurityController::class, 'diagnostics']);
+    Route::get('support-data', [AccountSecurityController::class, 'supportData']);
 });

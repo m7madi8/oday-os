@@ -36,7 +36,8 @@ async function restoreSession() {
       await clearSession();
       return null;
     }
-    return stored;
+    // Managed sessions must be checked by the server before opening the workspace.
+    return stored?.user?.role ? null : stored;
   }
 }
 
@@ -70,7 +71,21 @@ export function AppProviders({ children }) {
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  const authenticate = useCallback(async (email, password, otp) => {
+  useEffect(() => {
+    if (!session?.user?.role || !session.token) return undefined;
+    const check = () => { void authApi.fetchSession().catch(() => {}); };
+    const timer = setInterval(check, 30000);
+    const visible = () => { if (!document.hidden) check(); };
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('online', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('online', check);
+    };
+  }, [session?.user?.role, session?.token]);
+
+  const authenticate = useCallback(async (email, password, otp, enrollMfa = false) => {
     const local = tryLocalOfficeSession(email, password);
     if (local) {
       return local;
@@ -80,6 +95,7 @@ export function AppProviders({ children }) {
       email,
       password,
       one_time_password: otp,
+      enroll_mfa: enrollMfa,
     });
   }, []);
 

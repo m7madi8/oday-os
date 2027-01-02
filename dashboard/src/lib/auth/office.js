@@ -6,7 +6,7 @@ const OFFICE_USERNAME = 'oday';
 const OFFICE_PASSWORD = 'oday';
 
 export function isLocalOfficeLoginEnabled() {
-  return String(import.meta.env.VITE_ODAY_LOCAL_LOGIN || '').toLowerCase() === 'true';
+  return import.meta.env.DEV && String(import.meta.env.VITE_ODAY_LOCAL_LOGIN || '').toLowerCase() === 'true';
 }
 
 export function isLocalToken(token) {

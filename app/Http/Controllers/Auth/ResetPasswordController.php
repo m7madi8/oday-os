@@ -108,6 +108,10 @@ class ResetPasswordController extends Controller
     public function reset(Request $request)
     {
         $request->validate($this->rules(), $this->validationErrorMessages());
+        $managedUser = \App\Models\User::query()->where('email', $request->input('email'))->first();
+        if ($managedUser && app(\App\Services\Oday\Security\AccountSecurity::class)->account($managedUser->id)) {
+            abort(422, 'Use ODAY OS account recovery.');
+        }
 
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the

@@ -55,6 +55,7 @@ export default function LoginScreen({
   otp,
   onOtpChange,
   showOtp = false,
+  setupSecret = '', recoveryCodes = [], onDismissRecoveryCodes, recoveryAvailable = false, onCredentialChange,
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -143,7 +144,7 @@ export default function LoginScreen({
                     spellCheck={false}
                     placeholder={t.userPlaceholder}
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => { setUsername(e.target.value); onCredentialChange?.(); }}
                     onFocus={revealFocusedField}
                     aria-invalid={status === 'error'}
                     required
@@ -160,7 +161,7 @@ export default function LoginScreen({
                     autoComplete="current-password"
                     placeholder="••••••••"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); onCredentialChange?.(); }}
                     onFocus={revealFocusedField}
                     aria-invalid={status === 'error'}
                     required
@@ -176,6 +177,15 @@ export default function LoginScreen({
                 </div>
               </div>
 
+              {setupSecret && <div className="oe-field">
+                <label>أضف مفتاح ODAY OS إلى تطبيق المصادقة ثم أدخل الرمز</label>
+                <code dir="ltr" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{setupSecret}</code>
+              </div>}
+              {recoveryCodes.length > 0 && <div className="oe-field" role="status">
+                <label>احفظ رموز الاستعادة الآن في مكان آمن. لن تُعرض مرة أخرى.</label>
+                <pre dir="ltr" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{recoveryCodes.join('  ')}</pre>
+                <button type="button" onClick={onDismissRecoveryCodes}>حفظت الرموز — متابعة تسجيل الدخول برمز جديد</button>
+              </div>}
               {showOtp ? (
                 <div className="oe-field">
                   <label htmlFor="oe-otp">{t.otpLabel}</label>
@@ -184,7 +194,7 @@ export default function LoginScreen({
                       ref={otpRef}
                       id="oe-otp"
                       type="text"
-                      inputMode="numeric"
+                      inputMode="text"
                       autoComplete="one-time-code"
                       placeholder="000000"
                       value={otp}
@@ -203,7 +213,7 @@ export default function LoginScreen({
               <button
                 type="submit"
                 className={`oe-submit ${status === 'success' ? 'is-success' : ''}`}
-                disabled={status === 'loading' || status === 'success'}
+                disabled={status === 'loading' || status === 'success' || recoveryCodes.length > 0}
               >
                 {status === 'loading' ? (
                   <>
@@ -224,6 +234,7 @@ export default function LoginScreen({
                   </>
                 ) : null}
               </button>
+              {recoveryAvailable && <a href="/account-recovery" className="oe-recovery-link" style={{ fontSize: 13, textAlign: 'center', textDecoration: 'underline' }}>استعادة الحساب أو تعيين كلمة المرور</a>}
             </form>
           </div>
         </div>
