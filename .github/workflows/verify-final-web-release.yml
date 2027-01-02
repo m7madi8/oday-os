@@ -1,0 +1,39 @@
+name: Verify final ODAY web release
+
+on:
+  push:
+    branches: ['build/windows-1.2.1']
+    paths: ['.github/workflows/verify-final-web-release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e2311b19eac0366149908bf7df801a15f1fb103
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            dashboard/package-lock.json
+            oday-mobile/package-lock.json
+      - name: Dashboard tests and production build
+        working-directory: dashboard
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Android shell regression
+        working-directory: oday-mobile
+        run: |
+          npm ci
+          npm test
