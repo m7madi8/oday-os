@@ -2,7 +2,7 @@
 
 Date: 2027-01-02  
 Branch: `stabilize/production-integrity-20270102`  
-HEAD at report time: `822ef7bc30796602470f50dbefeb1702bb8b03cb`  
+HEAD at report time: `41502cdb97165f2efd23b6b57b0df908dab81349`  
 Base: `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7`
 
 This report reviews the 28-section stabilization assignment against the current working tree. Passing PHPUnit is not treated as proof that every requirement is complete.
@@ -54,7 +54,7 @@ Production remains **NOT READY** because Railway is still `90cd46b`, Vercel is s
 | Surface | Observed value | Evidence |
 |---|---|---|
 | Local branch | `stabilize/production-integrity-20270102` | `git branch --show-current` |
-| Local HEAD commit | `822ef7bc30796602470f50dbefeb1702bb8b03cb` | `git rev-parse HEAD` |
+| Local HEAD commit | `41502cdb97165f2efd23b6b57b0df908dab81349` | `git rev-parse HEAD` |
 | GitHub / local `main` | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `git rev-parse main` |
 | Historical audit commit | `2c9ccf7` | assignment baseline |
 | Vercel production UI | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `oday-ui-build-id` |
@@ -102,6 +102,7 @@ The remaining P0 fixes from this review are committed as `00234e0`. This report 
 7. `00234e0` fix(integrity): close remaining management, invoice, expense, and Windows backup gaps
 8. `b37dad5` docs(audit): record final stabilization acceptance evidence and remaining blockers
 9. `822ef7b` docs(audit): correct the final report HEAD and commit list
+10. `41502cd` docs(audit): record handover QA restore and the Vercel preview-deploy push blocker
 
 ### New migration
 
@@ -680,7 +681,7 @@ This is a reviewer handover, not a production release.
 | Item | Result |
 |---|---|
 | Local branch | `stabilize/production-integrity-20270102` |
-| Local HEAD at this report revision | `822ef7bc30796602470f50dbefeb1702bb8b03cb` plus the later handover documentation commit |
+| Local HEAD at this report revision | `41502cdb97165f2efd23b6b57b0df908dab81349` |
 | GitHub remote branch | not published |
 | Push | **BLOCKED** |
 | Merge to `main` | not performed |
