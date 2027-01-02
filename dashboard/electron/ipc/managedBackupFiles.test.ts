@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ManagedBackupFiles } from './managedBackupFiles';
@@ -32,6 +32,18 @@ describe('device-local backup capability', () => {
     await expect(files.write(folder, '../outside.txt', body, digest(body))).rejects.toThrow();
     await expect(files.write(folder, first, body, '0'.repeat(64))).rejects.toThrow();
     expect(await files.list(folder)).toEqual([]);
+  });
+  it('accepts alternate spellings only when they resolve to the approved directory', async () => {
+    const approvedAlias = path.join(root, 'approved-alias');
+    const differentAlias = path.join(root, 'different-alias');
+    await symlink(folder, approvedAlias, 'junction');
+    await symlink(other, differentAlias, 'junction');
+    const canonical = await files.approve(folder);
+    expect(await files.test(approvedAlias)).toBe(canonical);
+    await files.write(approvedAlias, first, body, digest(body));
+    await expect(files.write(differentAlias, second, body, digest(body))).rejects.toThrow();
+    expect(await files.list(folder)).toEqual([first]);
+    await expect(readFile(path.join(other, second))).rejects.toThrow();
   });
   it('retains the last verified backup, even when another untracked file exists', async () => {
     await files.approve(folder);
