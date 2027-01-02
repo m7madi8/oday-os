@@ -10,7 +10,7 @@ export function listInvoices(params = {}) {
       client_id: params.client_id,
       project_id: params.project_id,
       status: params.status,
-      include: 'client',
+      include: params.include || 'client',
     },
   });
 }

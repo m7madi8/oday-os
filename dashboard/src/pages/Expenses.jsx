@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Package, Plus, Search } from 'lucide-react';
 import { createExpense, listExpenses, updateExpense } from '../lib/api/expenses';
+import { collectAllPages } from '../lib/api/listAll';
 import { listProjects } from '../lib/api/projects';
 import { resolveExpenseCategoryId } from '../lib/expenses/resolveExpenseCategoryId';
 import { ProjectSelect } from '../components/documents/ProjectSelect';
@@ -52,6 +53,7 @@ export function Expenses({ hidden, expenseCategories = [] }) {
   const [notes, setNotes] = useState('');
   const [projectId, setProjectId] = useState('');
   const [categoryName, setCategoryName] = useState('');
+  const createKey = useRef('');
 
   const projects = useQuery({
     queryKey: keys.projects('expense-form'),
@@ -60,7 +62,7 @@ export function Expenses({ hidden, expenseCategories = [] }) {
 
   const query = useQuery({
     queryKey: keys.expenses(`all-list:${recordStatus}`),
-    queryFn: () => listExpenses({
+    queryFn: () => collectAllPages(listExpenses, {
       per_page: 200,
       include: 'project,category',
       status: recordStatus === 'archived' ? 'archived' : 'active',
@@ -92,7 +94,11 @@ export function Expenses({ hidden, expenseCategories = [] }) {
         project_id: projectId || undefined,
         expense_category_id: expenseCategoryId,
       };
-      return editing ? updateExpense(editing.id, payload) : createExpense(payload);
+      if (editing) return updateExpense(editing.id, payload);
+      if (!createKey.current) {
+        createKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`;
+      }
+      return createExpense(payload, createKey.current);
     },
     onSuccess: async () => {
       await invalidateFinance();
@@ -102,6 +108,7 @@ export function Expenses({ hidden, expenseCategories = [] }) {
       setNotes('');
       setProjectId('');
       setCategoryName('');
+      createKey.current = '';
       showToast(editing ? 'تم تحديث المصروف' : 'تم حفظ المصروف', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),

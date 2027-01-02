@@ -65,16 +65,35 @@ export function startBackupBackgroundSync() {
         }).catch(() => undefined);
       }
 
-      const known = new Set(runs.map((item) => item.file_name));
-      const keep = new Set(
-        runs
-          .filter((item) => {
-            const tier = item.retention_tier || item.type;
-            return tier === 'daily' || tier === 'monthly' || item.local_status === 'pending_sync';
-          })
-          .map((item) => item.file_name),
+      const known = new Set(runs.map((item: { file_name: string }) => item.file_name));
+      const ordered = [...runs].sort((a: { started_at?: string }, b: { started_at?: string }) =>
+        String(b.started_at || '').localeCompare(String(a.started_at || '')),
       );
-      if (runs[0]?.file_name) keep.add(runs[0].file_name);
+      const hours = Math.max(24, Number(settingsPayload?.settings?.retention_intraday_hours) || 48);
+      const dailyKeep = Math.max(1, Number(settingsPayload?.settings?.retention_daily_count) || 30);
+      const monthlyKeep = Math.max(1, Number(settingsPayload?.settings?.retention_monthly_count) || 12);
+      const cutoff = Date.now() - hours * 3600_000;
+      const keep = new Set<string>();
+      ordered.forEach((item: { file_name?: string; retention_tier?: string; type?: string; started_at?: string; local_status?: string }, index: number) => {
+        if (!item.file_name) return;
+        if (index === 0 || item.local_status === 'pending_sync') keep.add(item.file_name);
+        const tier = item.retention_tier || item.type;
+        if ((tier === 'intraday' || tier === 'auto') && item.started_at && Date.parse(item.started_at) >= cutoff) {
+          keep.add(item.file_name);
+        }
+      });
+      ordered
+        .filter((item: { retention_tier?: string; type?: string }) => (item.retention_tier || item.type) === 'daily')
+        .slice(0, dailyKeep)
+        .forEach((item: { file_name?: string }) => {
+          if (item.file_name) keep.add(item.file_name);
+        });
+      ordered
+        .filter((item: { retention_tier?: string; type?: string }) => (item.retention_tier || item.type) === 'monthly')
+        .slice(0, monthlyKeep)
+        .forEach((item: { file_name?: string }) => {
+          if (item.file_name) keep.add(item.file_name);
+        });
       const names = await readdir(folder).catch(() => []);
       for (const name of names) {
         if (!/^ODAY-Backup_\d{4}_.+\.zip\.enc$/.test(name) || keep.has(name) || !known.has(name)) continue;

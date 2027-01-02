@@ -4,6 +4,7 @@ namespace Tests\Feature\Oday;
 
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\CompanyUser;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\OdayCheque;
@@ -44,6 +45,31 @@ class RecordManagementApiTest extends TestCase
         ];
     }
 
+    private function currentStamp(string $entity, string $id): string
+    {
+        $inspect = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/inspect', [
+            'entity' => $entity,
+            'id' => $id,
+        ]);
+        $inspect->assertOk();
+
+        return (string) $inspect->json('data.updated_at');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $extraHeaders
+     */
+    private function actJson(array $payload, array $extraHeaders = [])
+    {
+        if (! array_key_exists('expected_updated_at', $payload)) {
+            $payload['expected_updated_at'] = $this->currentStamp((string) $payload['entity'], (string) $payload['id']);
+        }
+
+        return $this->withHeaders(array_merge($this->headers(), $extraHeaders))
+            ->postJson('/api/v1/oday/management/act', $payload);
+    }
+
     public function test_client_create_view_edit_archive_restore_and_blocked_delete(): void
     {
         $create = $this->withHeaders($this->headers())->postJson('/api/v1/clients', [
@@ -66,7 +92,7 @@ class RecordManagementApiTest extends TestCase
             'name' => 'عميل إدارة محدّث',
         ])->assertOk();
 
-        $archive = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $archive = $this->actJson([
             'entity' => 'client',
             'id' => $id,
             'action' => 'archive',
@@ -75,7 +101,7 @@ class RecordManagementApiTest extends TestCase
         $archive->assertOk();
         $this->assertSame('archive', $archive->json('data.action'));
 
-        $restore = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $restore = $this->actJson([
             'entity' => 'client',
             'id' => $id,
             'action' => 'restore',
@@ -92,7 +118,7 @@ class RecordManagementApiTest extends TestCase
         $this->assertFalse($linkedActions->contains('delete'));
         $this->assertTrue($linkedActions->contains('archive'));
 
-        $blocked = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $blocked = $this->actJson([
             'entity' => 'client',
             'id' => $this->client->hashed_id,
             'action' => 'delete',
@@ -109,24 +135,23 @@ class RecordManagementApiTest extends TestCase
         ]);
         $id = $create->json('data.id');
 
-        $delete = $this->withHeaders($this->headers())
-            ->withHeaders(['Idempotency-Key' => 'qa-del-client-1'])
-            ->postJson('/api/v1/oday/management/act', [
-                'entity' => 'client',
-                'id' => $id,
-                'action' => 'delete',
-                'confirm' => true,
-            ]);
+        $stamp = $this->currentStamp('client', $id);
+        $delete = $this->actJson([
+            'entity' => 'client',
+            'id' => $id,
+            'action' => 'delete',
+            'confirm' => true,
+            'expected_updated_at' => $stamp,
+        ], ['Idempotency-Key' => 'qa-del-client-1']);
         $delete->assertOk();
 
-        $replay = $this->withHeaders($this->headers())
-            ->withHeaders(['Idempotency-Key' => 'qa-del-client-1'])
-            ->postJson('/api/v1/oday/management/act', [
-                'entity' => 'client',
-                'id' => $id,
-                'action' => 'delete',
-                'confirm' => true,
-            ]);
+        $replay = $this->actJson([
+            'entity' => 'client',
+            'id' => $id,
+            'action' => 'delete',
+            'confirm' => true,
+            'expected_updated_at' => $stamp,
+        ], ['Idempotency-Key' => 'qa-del-client-1']);
         $replay->assertOk();
         $this->assertTrue($replay->json('data.replayed'));
 
@@ -159,7 +184,7 @@ class RecordManagementApiTest extends TestCase
         $this->assertFalse($actions->contains('delete'));
         $this->assertTrue($actions->contains('cancel'));
 
-        $cancel = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $cancel = $this->actJson([
             'entity' => 'invoice',
             'id' => $invoice->hashed_id,
             'action' => 'cancel',
@@ -187,7 +212,7 @@ class RecordManagementApiTest extends TestCase
         $inspect->assertOk();
         $this->assertTrue(collect($inspect->json('data.actions'))->pluck('id')->contains('cancel'));
 
-        $cancel = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $cancel = $this->actJson([
             'entity' => 'payment',
             'id' => $payment->hashed_id,
             'action' => 'cancel',
@@ -226,7 +251,7 @@ class RecordManagementApiTest extends TestCase
         $this->assertNotNull($cheque->payment_id);
         $paymentId = $cheque->payment_id;
 
-        $cancel = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $cancel = $this->actJson([
             'entity' => 'cheque',
             'id' => $id,
             'action' => 'cancel',
@@ -271,7 +296,7 @@ class RecordManagementApiTest extends TestCase
             ->first();
         $this->assertNotNull($expense);
 
-        $cancel = $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $cancel = $this->actJson([
             'entity' => 'payroll_payment',
             'id' => $paymentId,
             'action' => 'cancel',
@@ -298,11 +323,12 @@ class RecordManagementApiTest extends TestCase
             'id' => $foreign->hashed_id,
         ])->assertStatus(404);
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $this->actJson([
             'entity' => 'client',
             'id' => $foreign->hashed_id,
             'action' => 'archive',
             'confirm' => true,
+            'expected_updated_at' => '1999-01-01T00:00:00+00:00',
         ])->assertStatus(404);
     }
 
@@ -341,14 +367,14 @@ class RecordManagementApiTest extends TestCase
         $expense->assertOk();
         $expenseId = $expense->json('data.id');
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $this->actJson([
             'entity' => 'expense',
             'id' => $expenseId,
             'action' => 'archive',
             'confirm' => true,
         ])->assertOk();
 
-        $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+        $this->actJson([
             'entity' => 'expense',
             'id' => $expenseId,
             'action' => 'restore',
@@ -359,5 +385,39 @@ class RecordManagementApiTest extends TestCase
             'entity' => 'project',
             'id' => $this->project->hashed_id,
         ])->assertOk();
+    }
+
+    public function test_management_act_requires_expected_updated_at(): void
+    {
+        $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/act', [
+            'entity' => 'client',
+            'id' => $this->client->hashed_id,
+            'action' => 'archive',
+            'confirm' => true,
+        ])->assertStatus(422);
+    }
+
+    public function test_create_only_permission_cannot_archive_or_cancel(): void
+    {
+        CompanyUser::query()
+            ->where('user_id', $this->user->id)
+            ->where('company_id', $this->company->id)
+            ->update([
+                'is_owner' => false,
+                'is_admin' => false,
+                'permissions' => '["create_client","create_invoice","view_client","view_invoice"]',
+            ]);
+
+        $this->withHeaders($this->headers())->postJson('/api/v1/oday/management/inspect', [
+            'entity' => 'client',
+            'id' => $this->client->hashed_id,
+        ])->assertOk();
+
+        $this->actJson([
+            'entity' => 'client',
+            'id' => $this->client->hashed_id,
+            'action' => 'archive',
+            'confirm' => true,
+        ])->assertStatus(403);
     }
 }

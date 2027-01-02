@@ -584,13 +584,13 @@ class OdayRecordManagementService
         }
         $stem = $this->permissionStem($entityType);
 
-        return $user->hasPermission('edit_'.$stem) || $user->hasPermission('create_'.$stem);
+        return $user->hasPermission('edit_'.$stem);
     }
 
     private function assertFresh(Model $record, mixed $expected): void
     {
         if ($expected === null || $expected === '') {
-            return;
+            throw new ConflictHttpException('يلزم تأكيد نسخة السجل الحالية قبل تنفيذ الإجراء.');
         }
 
         $current = $this->stamp($record);

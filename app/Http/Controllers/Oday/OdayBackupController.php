@@ -144,13 +144,13 @@ class OdayBackupController extends Controller
 
     public function testLocal(Request $request, BackupLocalPathValidator $validator): JsonResponse
     {
-        $path = (string) $request->input('path', '');
-        $result = $validator->validate($path);
-        if (! $result['ok']) {
-            return response()->json(['ok' => false, 'message' => $result['message']], 422);
-        }
+        unset($request, $validator);
 
-        return response()->json(['ok' => true, 'path' => $result['path']]);
+        return response()->json([
+            'ok' => false,
+            'message' => 'التحقق من مجلد النسخ المحلي يتم على جهاز Windows فقط.',
+            'code' => 'windows_local_path_only',
+        ], 422);
     }
 
     public function googleConnect(BackupGoogleDriveService $google): JsonResponse

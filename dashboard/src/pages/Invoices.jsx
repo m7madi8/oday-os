@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Package, Plus, Printer, Search } from 'lucide-react';
-import { createInvoice, downloadInvoicePdf, listInvoices, updateInvoice } from '../lib/api/invoices';
+import { createInvoice, downloadInvoicePdf, getInvoice, listInvoices, updateInvoice } from '../lib/api/invoices';
+import { collectAllPages } from '../lib/api/listAll';
 import { listClients } from '../lib/api/clients';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, YEARS, money } from '../theme';
@@ -52,7 +53,7 @@ export function Invoices({ hidden }) {
 
   const query = useQuery({
     queryKey: keys.invoices(`all-list:${recordStatus}`),
-    queryFn: () => listInvoices({
+    queryFn: () => collectAllPages(listInvoices, {
       per_page: 200,
       include: 'client',
       status: recordStatus === 'archived' ? 'archived' : 'active',
@@ -77,10 +78,27 @@ export function Invoices({ hidden }) {
     mutationFn: () => {
       const costAmount = parseDecimalAmount(cost);
       if (!costAmount) return Promise.reject(new Error('المبلغ غير صالح'));
-      const line_items = [{ quantity: 1, cost: costAmount, notes, product_key: notes }];
       if (editing) {
-        return updateInvoice(editing.id, { line_items, public_notes: notes });
+        const existingItems = Array.isArray(editing.line_items) ? editing.line_items : [];
+        if (existingItems.length !== 1) {
+          return Promise.reject(new Error('لا يمكن تعديل فاتورة متعددة البنود من هذا النموذج.'));
+        }
+        if (Number(editing.status_id) >= 3 || Number(editing.balance) < Number(editing.amount)) {
+          return Promise.reject(new Error('الفاتورة المدفوعة أو الجزئية لا تُعدّل. استخدم الإلغاء أو التصحيح.'));
+        }
+        const current = existingItems[0] || {};
+        return updateInvoice(editing.id, {
+          line_items: [{
+            ...current,
+            quantity: current.quantity || 1,
+            cost: costAmount,
+            notes,
+            product_key: current.product_key || notes,
+          }],
+          public_notes: notes,
+        });
       }
+      const line_items = [{ quantity: 1, cost: costAmount, notes, product_key: notes }];
       if (!createKey.current) {
         createKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `inv-${Date.now()}`;
       }
@@ -101,12 +119,27 @@ export function Invoices({ hidden }) {
     onError: (error) => showToast(error.message, 'error'),
   });
 
-  function openEdit(row) {
-    setEditing(row);
-    setClientId(row.client_id || row.client?.id || '');
-    setCost(String(row.amount || ''));
-    setNotes(row.line_items?.[0]?.notes || row.public_notes || 'أتعاب هندسية');
-    setOpen(true);
+  async function openEdit(row) {
+    try {
+      const payload = await getInvoice(row.id);
+      const invoice = payload?.data || row;
+      const items = Array.isArray(invoice.line_items) ? invoice.line_items : [];
+      if (items.length !== 1) {
+        showToast('هذه الفاتورة تحتوي أكثر من بند. لا يمكن استبدالها بمبلغ واحد.', 'error');
+        return;
+      }
+      if (Number(invoice.status_id) >= 3 || Number(invoice.balance) < Number(invoice.amount)) {
+        showToast('الفاتورة المدفوعة أو الجزئية لا تُعدّل من هنا. استخدم الإلغاء أو التصحيح.', 'error');
+        return;
+      }
+      setEditing(invoice);
+      setClientId(invoice.client_id || invoice.client?.id || '');
+      setCost(String(items[0]?.cost ?? invoice.amount ?? ''));
+      setNotes(items[0]?.notes || invoice.public_notes || 'أتعاب هندسية');
+      setOpen(true);
+    } catch (error) {
+      showToast(error.message || 'تعذر تحميل الفاتورة', 'error');
+    }
   }
 
   async function printRow(row) {
@@ -294,7 +327,7 @@ export function Invoices({ hidden }) {
           <TextInput value={notes} onChange={(event) => setNotes(event.target.value)} />
         </label>
         <PrimaryButton disabled={!clientId || !cost || mutation.isPending} loading={mutation.isPending} onClick={() => mutation.mutate()}>
-          إنشاء الفاتورة
+          {editing ? 'حفظ التعديل' : 'إنشاء الفاتورة'}
         </PrimaryButton>
       </Sheet>
     </div>

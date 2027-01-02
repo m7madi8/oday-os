@@ -22,7 +22,7 @@ export function actOnRecord(entity, id, action, options = {}) {
       action,
       confirm: true,
       reason: options.reason || undefined,
-      expected_updated_at: options.expectedUpdatedAt || undefined,
+      expected_updated_at: options.expectedUpdatedAt,
     },
   });
 }

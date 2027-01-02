@@ -12,8 +12,13 @@ export function listExpenses(params = {}) {
   });
 }
 
-export function createExpense(body) {
-  return api('/api/v1/expenses', { method: 'POST', body });
+export function createExpense(body, idempotencyKey) {
+  const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`);
+  return api('/api/v1/expenses', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body,
+  });
 }
 
 export function updateExpense(id, body) {

@@ -20,7 +20,7 @@ class ManagementActRequest extends Request
             'id' => ['required', 'string'],
             'action' => ['required', 'string', Rule::in(['archive', 'restore', 'delete', 'cancel'])],
             'reason' => ['nullable', 'string', 'max:2000'],
-            'expected_updated_at' => ['nullable'],
+            'expected_updated_at' => ['required'],
             'confirm' => ['sometimes', 'boolean'],
         ];
     }

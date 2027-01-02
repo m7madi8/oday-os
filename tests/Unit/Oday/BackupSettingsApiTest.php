@@ -78,4 +78,12 @@ class BackupSettingsApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('settings.drive_enabled', true);
     }
+
+    public function test_local_folder_validation_is_refused_on_the_api_host(): void
+    {
+        $this->withHeaders($this->apiHeaders())
+            ->postJson('/api/backup/test-local', ['path' => 'C:\\OdayBackups'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'windows_local_path_only');
+    }
 }

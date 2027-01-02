@@ -16,7 +16,6 @@ import {
   retryBackupRun,
   runBackupNow,
   saveBackupSettings,
-  testBackupLocalFolder,
 } from '../../lib/api/backup';
 import { syncDesktopLocalBackups } from '../../lib/backup/desktopLocalSync';
 import { onApiOnline } from '../../lib/api/client';
@@ -125,7 +124,6 @@ export function BackupPanel() {
       }
       const picked = await window.oday.backup.pickFolder();
       if (!picked?.path) return;
-      await testBackupLocalFolder(picked.path);
       await patchSettings.mutateAsync({
         local_folder_path: picked.path,
         local_folder_label: picked.label || picked.path,
