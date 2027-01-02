@@ -2,12 +2,14 @@
 
 Date: 2027-01-02  
 Branch: `stabilize/production-integrity-20270102`  
-HEAD at report time: `b37dad5549d64e354144cc99e6a3a5f9588b474e`  
+HEAD at report time: `822ef7bc30796602470f50dbefeb1702bb8b03cb`  
 Base: `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7`
 
 This report reviews the 28-section stabilization assignment against the current working tree. Passing PHPUnit is not treated as proof that every requirement is complete.
 
 Nothing in this pass was pushed, deployed, published, migrated on Railway, or applied as IaC. Production records were not mutated.
+
+Engineering handover note: the stabilization branch was prepared for an independent reviewer, but it was **not** pushed. Vercel Git deployments are enabled, Ignored Build Step is Automatic, and this branch changes `dashboard/`. A branch push would create a Vercel Preview deployment. That is an unwanted Vercel deployment for this handover, so the push was stopped.
 
 ## Verdict
 
@@ -52,7 +54,7 @@ Production remains **NOT READY** because Railway is still `90cd46b`, Vercel is s
 | Surface | Observed value | Evidence |
 |---|---|---|
 | Local branch | `stabilize/production-integrity-20270102` | `git branch --show-current` |
-| Local HEAD commit | `b37dad5549d64e354144cc99e6a3a5f9588b474e` | `git rev-parse HEAD` |
+| Local HEAD commit | `822ef7bc30796602470f50dbefeb1702bb8b03cb` | `git rev-parse HEAD` |
 | GitHub / local `main` | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `git rev-parse main` |
 | Historical audit commit | `2c9ccf7` | assignment baseline |
 | Vercel production UI | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `oday-ui-build-id` |
@@ -75,17 +77,17 @@ Production `php artisan migrate:status` was not queried. That requires authorize
 
 ### Working tree at report time
 
-Unrelated pre-existing dirty files were left untouched:
+Unrelated pre-existing dirty files were left untouched and were not committed:
 
 - `.railway/README.md`, `.railway/railway.ts`
 - `deploy/local/verify-apk-signing.ps1`
-- deleted `deploy/qa/concurrent_cheque_clear_worker.php`
 - `deploy/railway/operator-backup.md`
 - `docs/deployment/OFFICE_ENHANCEMENTS_RELEASE_20270101.md`
 - `docs/deployment/RELEASE_DEPLOY_ROLLBACK_20261231.md`
-- `package.json`
-- deleted `tests/Unit/Oday/BackupServerStagingTest.php`
-- untracked health dumps, Railway/QA helper scripts, and older untracked docs
+- `package.json` (`railway` CLI added as a local dependency)
+- untracked health dumps, production backup/migration helper scripts, and older untracked docs
+
+During handover verification, the previously local deletions of `deploy/qa/concurrent_cheque_clear_worker.php` and `tests/Unit/Oday/BackupServerStagingTest.php` were restored from Git. Those files are committed on this branch. `ConcurrentChequeClearTest` passed against the committed worker without `ODAY_CONCURRENT_WORKER`. `BackupServerStagingTest` passed on isolated QA MySQL.
 
 The remaining P0 fixes from this review are committed as `00234e0`. This report is committed as `b37dad5`.
 
@@ -99,6 +101,7 @@ The remaining P0 fixes from this review are committed as `00234e0`. This report 
 6. `0e5168e` docs(audit): list stabilization commit hashes in the acceptance report
 7. `00234e0` fix(integrity): close remaining management, invoice, expense, and Windows backup gaps
 8. `b37dad5` docs(audit): record final stabilization acceptance evidence and remaining blockers
+9. `822ef7b` docs(audit): correct the final report HEAD and commit list
 
 ### New migration
 
@@ -470,7 +473,7 @@ Tests: 173, Assertions: 603, Skipped: 12
 OK, but some tests were skipped
 ```
 
-`ConcurrentChequeClearTest` used a temporary worker extracted from Git because the working-tree file is an unrelated local deletion and was left deleted.
+`ConcurrentChequeClearTest` was re-run during handover against the committed worker `deploy/qa/concurrent_cheque_clear_worker.php` and passed. `BackupServerStagingTest` was also re-run after restoring the committed file and passed.
 
 Dashboard Vitest includes Electron tests: `trustedOrigins`, `vaultCodec`, `printName`. It does not launch a packaged Electron app.
 
@@ -667,3 +670,52 @@ Entity actions that are intentionally unsupported, such as deleting a paid invoi
 **NOT READY**
 
 The stabilization branch contains real corrections and local test evidence. Production is still on Railway `90cd46b` and Vercel `2c9ccf7`. New APIs, management routes, and the idempotency table are not live. Twelve PHPUnit tests were skipped and are not counted as passes. Device, restore, PDF, and print verification remain incomplete. Remaining update-path concurrency on Invoice Ninja records is still a financial integrity limitation.
+
+---
+
+## W. Engineering handover
+
+This is a reviewer handover, not a production release.
+
+| Item | Result |
+|---|---|
+| Local branch | `stabilize/production-integrity-20270102` |
+| Local HEAD at this report revision | `822ef7bc30796602470f50dbefeb1702bb8b03cb` plus the later handover documentation commit |
+| GitHub remote branch | not published |
+| Push | **BLOCKED** |
+| Merge to `main` | not performed |
+| Tags | not pushed |
+| Railway / Vercel deploy | not performed |
+| Installer publication | not performed |
+| Production migrations / IaC | not performed |
+
+### Why the push was stopped
+
+Read-only checks on 2027-01-02:
+
+- Railway service `oday-os` auto-deploy is enabled, and the only deployment trigger is branch `main`. A feature-branch push would not deploy Railway production.
+- GitHub Actions `Railway Docker build` runs only on `main`. `Desktop release (Windows)` runs only on tags `desktop-v*` and `v1.0.*`. A branch push without tags would not publish a Windows release.
+- Vercel project `oday-os` is connected to `m7madi8/oday-os`. Production branch is `main`. `gitProviderOptions.createDeployments` is `enabled`. Ignored Build Step is `Automatic`. `dashboard/vercel.json` does not disable branch deployments. This branch changes dashboard files, so Vercel would create a Preview deployment.
+
+Because the handover instruction forbids a Vercel deployment, the branch was not pushed.
+
+To publish the branch later without a Vercel deployment, an operator must first disable Vercel Git deployments for this branch, or set Ignored Build Step to only build production, and then explicitly approve the push.
+
+### Isolated QA reproduction
+
+Required files already on the branch:
+
+- `phpunit.qa-isolated.xml` — disposable MySQL `127.0.0.1:3309`, database `oday_qa_audit`
+- `deploy/local/run-qa-audit.ps1`
+- `deploy/local/mysql-shim/mysql.cmd` and `mysqldump.cmd`
+- `deploy/qa/concurrent_cheque_clear_worker.php`
+- `deploy/qa/README.md`
+
+Handover re-run on isolated QA MySQL:
+
+```text
+php -d memory_limit=512M vendor/phpunit/phpunit/phpunit -c phpunit.qa-isolated.xml --filter "BackupServerStagingTest|ConcurrentChequeClearTest|QaAuditIsolationTest" --testdox
+OK (4 tests, 27 assertions)
+```
+
+These four tests are additional confirmation. They do not replace the earlier full suite result of 173 tests, 603 assertions, 12 skipped.
