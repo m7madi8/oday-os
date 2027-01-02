@@ -64,7 +64,10 @@ export class ManagedBackupFiles {
 
   private async approved(input: string): Promise<State> {
     const state = await this.state();
-    if (!state || path.resolve(input) !== state.folder || (await this.directory(input)) !== state.folder) {
+    // Compare the filesystem's canonical identity, not the caller's lexical
+    // spelling: Windows realpath normalizes drive-letter and directory casing.
+    // All file operations still use state.folder, never the supplied alias.
+    if (!state || (await this.directory(input)) !== state.folder) {
       throw new Error('اختر مجلد النسخ الاحتياطي من هذا الكمبيوتر أولاً');
     }
     return state;
