@@ -30,7 +30,6 @@ import {
   DEFAULT_OFFICE_SETTINGS,
   applyOfficeAppearance,
   loadOfficeSettings,
-  mergeOfficeSettings,
   saveOfficeSettings,
 } from './lib/officeSettings';
 import { useAuth } from './lib/auth/AuthProvider';
@@ -84,6 +83,8 @@ export default function App() {
   const saveTimer = useRef(null);
   const skipOfficeSave = useRef(true);
   const saveStatusRef = useRef('idle');
+  const officeReadyRef = useRef(false);
+  const officeEditEpoch = useRef(0);
   const navGroups = useMemo(() => filterNavGroups(NAV_GROUPS, session?.user), [session]);
 
   const handleNavigate = useCallback((nextPage) => {
@@ -112,28 +113,39 @@ export default function App() {
     if (!session) {
       setReady(false);
       setOfficeReady(false);
+      officeReadyRef.current = false;
+      saveStatusRef.current = 'idle';
       return undefined;
     }
     let cancelled = false;
+    officeReadyRef.current = false;
+    officeEditEpoch.current += 1;
+    saveStatusRef.current = 'idle';
+    setOfficeReady(false);
+    setSaveStatus('idle');
     (async () => {
       try {
-        const [dash, officeData] = await Promise.all([getItem('dashboard-settings'), loadOfficeSettings()]);
+        const [dash, officeData] = await Promise.all([getItem('dashboard-settings'), loadOfficeSettings({ strict: true, accept: () => !cancelled && !officeReadyRef.current })]);
         if (cancelled) return;
         if (dash && dash.value) {
           const parsed = JSON.parse(dash.value);
           if (parsed.year) setYear(parsed.year);
           if (typeof parsed.hidden === 'boolean') setHidden(parsed.hidden);
         }
-        setOffice(officeData);
-        applyOfficeAppearance(officeData);
-        skipOfficeSave.current = true;
+        if (officeData && !officeReadyRef.current) {
+          setOffice(officeData);
+          applyOfficeAppearance(officeData);
+          skipOfficeSave.current = true;
+          officeReadyRef.current = true;
+          setOfficeReady(true);
+        }
       } catch {
+        if (cancelled) return;
         applyOfficeAppearance(DEFAULT_OFFICE_SETTINGS);
         skipOfficeSave.current = true;
       }
       if (!cancelled) {
         setReady(true);
-        setOfficeReady(true);
       }
     })();
     return () => {
@@ -156,27 +168,45 @@ export default function App() {
     if (!session) return undefined;
     let cancelled = false;
     let lastRevision = '';
+    let officeRefreshPending = true;
     let failures = 0;
+    let inFlight = false;
     const tick = async () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
+      if (inFlight || cancelled || document.visibilityState !== 'visible') return;
+      inFlight = true;
       try {
         const payload = await api('/api/oday/mobile/revision');
+        if (cancelled) return;
         const revision = String(payload?.revision || '');
         failures = 0;
         if (lastRevision && revision && revision !== lastRevision) {
+          officeRefreshPending = true;
           await invalidateFinance();
           await syncFromServer();
+          if (cancelled) return;
           window.dispatchEvent(new Event('oday:office-revision'));
-          if (saveStatusRef.current !== 'saving') {
-            const officeData = await loadOfficeSettings();
+        }
+        const editing = () => ['saving', 'error'].includes(saveStatusRef.current);
+        if ((!officeReadyRef.current || officeRefreshPending) && !editing() && !cancelled) {
+          const epoch = officeEditEpoch.current;
+          const officeData = await loadOfficeSettings({
+            strict: true,
+            accept: () => !cancelled && !editing() && officeEditEpoch.current === epoch,
+          });
+          if (officeData) {
             skipOfficeSave.current = true;
             setOffice(officeData);
+            officeReadyRef.current = true;
+            officeRefreshPending = false;
+            setOfficeReady(true);
             applyOfficeAppearance(officeData);
           }
         }
         if (revision) lastRevision = revision;
       } catch {
         failures += 1;
+      } finally {
+        inFlight = false;
       }
     };
     const delay = () => Math.min(30_000, 4_000 + failures * 2_000);
@@ -212,14 +242,19 @@ export default function App() {
     setSaveStatus('saving');
     saveStatusRef.current = 'saving';
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    const epoch = officeEditEpoch.current;
     saveTimer.current = setTimeout(async () => {
       try {
         await saveOfficeSettings(office);
-        setSaveStatus('saved');
-        saveStatusRef.current = 'saved';
+        if (officeEditEpoch.current === epoch) {
+          setSaveStatus('saved');
+          saveStatusRef.current = 'saved';
+        }
       } catch (error) {
-        setSaveStatus('idle');
-        saveStatusRef.current = 'idle';
+        if (officeEditEpoch.current === epoch) {
+          setSaveStatus('error');
+          saveStatusRef.current = 'error';
+        }
         if (String(error?.message || '').includes('conflict') || error?.status === 409) {
           showToast('تعارض في إعدادات المكتب — توجد نسخة أحدث. حدّث الصفحة قبل إعادة الحفظ.', 'error');
         }
@@ -470,24 +505,39 @@ export default function App() {
               ) : page === 'settings' ? (
                 <>
                   <SessionPanel />
-                  <Settings
+                  {!officeReady ? <div role="status" className="os-surface p-5">جارِ تحميل إعدادات المكتب من الخادم…</div> : <Settings
                     settings={office}
-                    onChange={setOffice}
+                    onChange={(value) => {
+                      officeEditEpoch.current += 1;
+                      saveStatusRef.current = 'saving';
+                      setOffice(value);
+                    }}
                     onSave={async () => {
+                      if (saveTimer.current) clearTimeout(saveTimer.current);
+                      const epoch = officeEditEpoch.current;
                       setSaveStatus('saving');
+                      saveStatusRef.current = 'saving';
                       try {
                         await saveOfficeSettings(office);
-                        applyOfficeAppearance(office);
-                        setSaveStatus('saved');
-                      } catch {
-                        setSaveStatus('idle');
+                        if (officeEditEpoch.current === epoch) {
+                          applyOfficeAppearance(office);
+                          setSaveStatus('saved');
+                          saveStatusRef.current = 'saved';
+                        }
+                      } catch (error) {
+                        if (officeEditEpoch.current === epoch) {
+                          setSaveStatus('error');
+                          saveStatusRef.current = 'error';
+                        }
+                        showToast(error?.message || 'تعذر حفظ إعدادات المكتب', 'error');
                       }
                     }}
                     status={saveStatus}
                     loaded={officeReady}
                     onImported={async (payload) => {
                       if (payload.officeSettings) {
-                        const next = mergeOfficeSettings(payload.officeSettings);
+                        const next = await loadOfficeSettings({ strict: true });
+                        skipOfficeSave.current = true;
                         setOffice(next);
                         applyOfficeAppearance(next);
                       }
@@ -499,8 +549,9 @@ export default function App() {
                       }
                       setDataEpoch((n) => n + 1);
                       setSaveStatus('saved');
+                      saveStatusRef.current = 'saved';
                     }}
-                  />
+                  />}
                 </>
               ) : (
                 <Dashboard year={year} hidden={hidden} onNavigate={handleNavigate} />

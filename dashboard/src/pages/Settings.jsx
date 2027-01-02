@@ -213,7 +213,7 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
             إعدادات المكتب
           </h1>
           <p className="phone-hide text-base mt-1 max-w-xl" style={{ color: C.inkSoft }}>
-            بيانات المكتب الهندسي، الأتعاب، والعملة — تُحفظ على هذا الجهاز.
+            بيانات المكتب الهندسي، الأتعاب، والعملة — تُحفظ في حساب المكتب.
           </p>
         </div>
         <button

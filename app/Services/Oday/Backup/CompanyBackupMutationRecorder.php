@@ -18,14 +18,15 @@ final class CompanyBackupMutationRecorder
             return;
         }
 
-        $revision = $this->fingerprints->bumpClientRevision($companyId);
-
         $settings = OdayBackupSetting::query()->firstOrCreate(
             ['company_id' => $companyId],
             ['timezone' => config('app.timezone', 'UTC'), 'smart_enabled' => (bool) config('oday.backup.smart_enabled_default', true)]
         );
 
-        $settings->client_change_revision = max((int) $settings->client_change_revision, $revision);
+        // Atomic increment on the existing durable company row. The cache was
+        // process-local/resettable and concurrent saves could lose increments.
+        $settings->increment('client_change_revision');
+        $settings->refresh();
         $settings->change_fingerprint = $this->fingerprints->compute($companyId, (int) $settings->client_change_revision);
         $settings->save();
     }

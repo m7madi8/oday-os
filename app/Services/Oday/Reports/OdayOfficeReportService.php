@@ -251,7 +251,10 @@ class OdayOfficeReportService
      */
     private function openReceivables(int $companyId): array
     {
-        $currencySql = "COALESCE(NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(clients.settings, '$.currency_id')) AS UNSIGNED), 0), NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(companies.settings, '$.currency_id')) AS UNSIGNED), 0), 0)";
+        // SQLite JSON extraction already returns a scalar; MySQL needs JSON_UNQUOTE.
+        $currencySql = DB::getDriverName() === 'sqlite'
+            ? "COALESCE(NULLIF(CAST(JSON_EXTRACT(clients.settings, '$.currency_id') AS INTEGER), 0), NULLIF(CAST(JSON_EXTRACT(companies.settings, '$.currency_id') AS INTEGER), 0), 0)"
+            : "COALESCE(NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(clients.settings, '$.currency_id')) AS UNSIGNED), 0), NULLIF(CAST(JSON_UNQUOTE(JSON_EXTRACT(companies.settings, '$.currency_id')) AS UNSIGNED), 0), 0)";
         $base = DB::table('invoices')
             ->join('clients', 'clients.id', '=', 'invoices.client_id')
             ->join('companies', 'companies.id', '=', 'invoices.company_id')

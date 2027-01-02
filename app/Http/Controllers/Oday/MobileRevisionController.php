@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Oday;
 
 use App\Http\Controllers\Controller;
 use App\Models\OdayPayrollPayment;
+use App\Models\OdayBackupSetting;
 use App\Services\Oday\Backup\CompanyChangeFingerprint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +20,8 @@ class MobileRevisionController extends Controller
             $payroll = $value ? (string) $value : '0';
         }
 
-        $fingerprint = $fingerprints->compute($companyId, 0);
+        $revision = (int) OdayBackupSetting::query()->where('company_id', $companyId)->value('client_change_revision');
+        $fingerprint = $fingerprints->compute($companyId, $revision);
 
         return response()->json([
             'revision' => hash('sha256', $fingerprint.'|payroll:'.$payroll),

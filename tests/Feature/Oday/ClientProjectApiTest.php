@@ -28,6 +28,23 @@ class ClientProjectApiTest extends TestCase
         ];
     }
 
+    public function test_revision_changes_on_each_server_mutation(): void
+    {
+        $headers = $this->headers();
+        $revision = fn () => $this->withHeaders($headers)->getJson('/api/oday/mobile/revision')->assertOk()->json('revision');
+        $first = $revision();
+        $project = $this->withHeaders($headers)->postJson('/api/v1/projects', [
+            'name' => 'QA revision project',
+            'client_id' => $this->client->hashed_id,
+        ])->assertOk()->json('data.id');
+        $second = $revision();
+        $this->assertNotSame($first, $second);
+        $this->withHeaders($headers)->putJson("/api/v1/projects/{$project}", [
+            'name' => 'QA revision changed',
+        ])->assertOk();
+        $this->assertNotSame($second, $revision());
+    }
+
     public function test_client_create_update_archive_and_delete(): void
     {
         $create = $this->withHeaders($this->headers())->postJson('/api/v1/clients', [

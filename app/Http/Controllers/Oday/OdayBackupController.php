@@ -73,14 +73,11 @@ class OdayBackupController extends Controller
         ]);
     }
 
-    public function notifyChange(CompanyChangeFingerprint $fingerprints): JsonResponse
+    public function notifyChange(\App\Services\Oday\Backup\CompanyBackupMutationRecorder $recorder): JsonResponse
     {
         $companyId = $this->companyId();
-        $settings = OdayBackupSetting::query()->firstOrCreate(['company_id' => $companyId]);
-        $revision = $fingerprints->bumpClientRevision($companyId);
-        $settings->client_change_revision = max((int) $settings->client_change_revision, $revision);
-        $settings->change_fingerprint = $fingerprints->compute($companyId, (int) $settings->client_change_revision);
-        $settings->save();
+        $recorder->touch($companyId);
+        $settings = OdayBackupSetting::query()->where('company_id', $companyId)->firstOrFail();
 
         return response()->json([
             'client_change_revision' => (int) $settings->client_change_revision,

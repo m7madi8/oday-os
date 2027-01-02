@@ -80,10 +80,10 @@ class ConcurrentChequeClearTest extends TestCase
         $cheque->refresh();
         $payments = (int) DB::table('payments')->where('transaction_reference', $this->concurrentReference)->count();
 
-        $this->assertSame($before + 1, $payments);
+        $this->assertContains(200, $codes, 'Worker HTTP statuses: '.implode(', ', $codes));
+        $this->assertSame($before + 1, $payments, 'Worker HTTP statuses: '.implode(', ', $codes));
         $this->assertNotNull($cheque->payment_id);
         $this->assertSame(OdayCheque::STATUS_CLEARED, $cheque->status);
-        $this->assertContains(200, $codes);
         foreach ($codes as $code) {
             $this->assertContains($code, [200, 422]);
         }
@@ -130,7 +130,7 @@ class ConcurrentChequeClearTest extends TestCase
         $pipes = [];
         // Windows child processes do not inherit PHPUnit env from $_ENV; pass $_SERVER + explicit QA keys.
         $env = array_filter(
-            $_SERVER,
+            array_merge(getenv(), $_SERVER),
             static fn ($value) => is_string($value) && $value !== '',
         );
         foreach ([
@@ -155,6 +155,11 @@ class ConcurrentChequeClearTest extends TestCase
             }
         }
         $env['ODAY_APP_ROOT'] = base_path();
+        $env['APP_ENV'] = 'testing';
+        $env['APP_URL'] = (string) config('app.url');
+        $env['REQUIRE_HTTPS'] = 'false';
+        $env['MULTI_DB_ENABLED'] = 'false';
+        $env['HASH_SALT'] = (string) config('ninja.hash_salt');
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         $this->assertIsResource($process);
 

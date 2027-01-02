@@ -77,6 +77,6 @@ jobs:
           php artisan db:seed --force --no-interaction
       - name: Verify the isolated QA target and high-risk changes
         run: |
-          php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --filter 'QaAuditIsolationTest|ExpenseIdempotencyTest|ClientProjectApiTest|FinancialMysqlVerificationTest' --testdox
+          php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --filter 'QaAuditIsolationTest|ExpenseIdempotencyTest|ClientProjectApiTest|FinancialMysqlVerificationTest|ConcurrentChequeClearTest|OfficeReportAggregationTest' --testdox
       - name: Full isolated QA
         run: php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --testdox

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Oday;
 
+use App\Models\Payment;
 use App\Services\Oday\Reports\OdayOfficeReportService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -154,9 +155,15 @@ class OfficeReportAggregationTest extends TestCase
             $table->unsignedInteger('id')->primary();
             $table->string('code');
         });
+        Schema::create('companies', function (Blueprint $table) {
+            $table->unsignedInteger('id')->primary();
+            $table->json('settings')->nullable();
+        });
+        DB::table('companies')->insert(['id' => 1, 'settings' => json_encode(['currency_id' => 1])]);
         Schema::create('clients', function (Blueprint $table) {
             $table->unsignedInteger('id')->primary();
             $table->string('name');
+            $table->json('settings')->nullable();
         });
         Schema::create('payments', function (Blueprint $table) {
             $table->unsignedInteger('id')->primary();
@@ -165,6 +172,8 @@ class OfficeReportAggregationTest extends TestCase
             $table->unsignedInteger('project_id')->nullable();
             $table->unsignedInteger('currency_id')->nullable();
             $table->decimal('amount', 20, 6);
+            $table->decimal('refunded', 20, 6)->default(0);
+            $table->unsignedInteger('status_id')->default(Payment::STATUS_COMPLETED);
             $table->date('date')->nullable();
             $table->boolean('is_deleted')->default(false);
             $table->timestamp('deleted_at')->nullable();
@@ -180,10 +189,19 @@ class OfficeReportAggregationTest extends TestCase
             $table->boolean('is_deleted')->default(false);
             $table->timestamp('deleted_at')->nullable();
         });
+        Schema::create('paymentables', function (Blueprint $table) {
+            $table->unsignedInteger('payment_id');
+            $table->unsignedInteger('paymentable_id');
+            $table->string('paymentable_type');
+            $table->decimal('amount', 16, 4);
+            $table->decimal('refunded', 16, 4)->default(0);
+            $table->timestamp('deleted_at')->nullable();
+        });
         Schema::create('invoices', function (Blueprint $table) {
             $table->unsignedInteger('id')->primary();
             $table->unsignedInteger('company_id');
             $table->unsignedInteger('client_id')->nullable();
+            $table->unsignedInteger('project_id')->nullable();
             $table->unsignedInteger('status_id');
             $table->decimal('balance', 20, 6)->default(0);
             $table->string('number')->nullable();

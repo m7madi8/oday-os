@@ -145,20 +145,21 @@ export function getOfficeSettingsUpdatedAt() {
   return officeUpdatedAt;
 }
 
-export async function loadOfficeSettings() {
+export async function loadOfficeSettings({ strict = false, accept = () => true } = {}) {
   if (isLocalToken(await getToken())) {
-    return { ...DEFAULT_OFFICE_SETTINGS };
+    return accept() ? { ...DEFAULT_OFFICE_SETTINGS } : null;
   }
   try {
     const res = await fetchOfficeSettings();
-    if (res && res.settings) {
-      officeUpdatedAt = Number(res.updated_at) || 0;
-      return mergeOfficeSettings(res.settings);
-    }
-  } catch {
-    /* keep defaults until the server is reachable */
+    if (!res?.settings) throw new Error('تعذر تحميل إعدادات المكتب');
+    // A delayed read must not change the optimistic version of an unsaved edit.
+    if (!accept()) return null;
+    officeUpdatedAt = Number(res.updated_at) || 0;
+    return mergeOfficeSettings(res.settings);
+  } catch (error) {
+    if (strict) throw error;
   }
-  return { ...DEFAULT_OFFICE_SETTINGS };
+  return accept() ? { ...DEFAULT_OFFICE_SETTINGS } : null;
 }
 
 export async function saveOfficeSettings(settings) {

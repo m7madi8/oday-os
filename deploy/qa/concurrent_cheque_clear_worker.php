@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Child process for ConcurrentChequeClearTest.
  *
@@ -47,7 +47,7 @@ if ($hash === '' || $token === '' || $outFile === '') {
 $payload = json_encode(['status' => OdayCheque::STATUS_CLEARED], JSON_THROW_ON_ERROR);
 
 $request = Request::create(
-    "/api/v1/cheques/{$hash}/transition",
+    rtrim((string) config('app.url'), '/')."/api/v1/cheques/{$hash}/transition",
     'POST',
     [],
     [],
@@ -67,5 +67,13 @@ $response = $kernel->handle($request);
 $kernel->terminate($request, $response);
 
 file_put_contents($outFile, (string) $response->getStatusCode());
+if (! in_array($response->getStatusCode(), [200, 422], true)) {
+    // Only synthetic QA; report status, never token or response content.
+    fwrite(STDERR, "Cheque worker HTTP ".$response->getStatusCode()."\n");
+    if (isset($response->exception)) {
+        fwrite(STDERR, get_class($response->exception)." at ".basename($response->exception->getFile()).":".$response->exception->getLine()."\n");
+    }
+    exit(1);
+}
 
 exit(0);
