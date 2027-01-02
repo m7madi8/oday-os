@@ -220,7 +220,13 @@ IaC cutover was not applied. Existing `.railway` working-tree edits were left un
 
 ## S. Commit list
 
-Created on `stabilize/production-integrity-20270102` after this report. See Git history on that branch. Unrelated dirty files were not staged.
+- `279f44b` fix(api): make office writes, sessions, and financial retries concurrency-safe
+- `763f101` fix(dashboard): stop stale overwrites and keep finance views in sync
+- `7591c8b` fix(backup): keep local backup writes and retention on Windows only
+- `2447d0e` fix(releases): separate Windows publishing from Android tags
+- `3e62b1a` test(docs): record stabilization evidence and remaining production blockers
+
+Unrelated dirty files were not staged.
 
 ## T. Remaining blockers
 
