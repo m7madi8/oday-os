@@ -56,6 +56,9 @@ const oday = {
     testFolder: (folder: string) => ipcRenderer.invoke('oday:backup:test-folder', folder) as Promise<{ ok: boolean; path: string }>,
     writeFile: (payload: { folder: string; name: string; data: string }) =>
       ipcRenderer.invoke('oday:backup:write-file', payload) as Promise<{ ok: boolean; path: string }>,
+    listFiles: (folder: string) => ipcRenderer.invoke('oday:backup:list-files', folder) as Promise<string[]>,
+    deleteFile: (payload: { folder: string; name: string }) =>
+      ipcRenderer.invoke('oday:backup:delete-file', payload) as Promise<{ ok: boolean }>,
   },
 };
 

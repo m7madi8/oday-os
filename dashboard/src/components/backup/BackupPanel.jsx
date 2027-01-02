@@ -13,17 +13,11 @@ import {
   fetchBackupRuns,
   fetchBackupChangeState,
   fetchBackupSettings,
-  markBackupLocalSynced,
   retryBackupRun,
   runBackupNow,
   saveBackupSettings,
   testBackupLocalFolder,
 } from '../../lib/api/backup';
-import {
-  pickLocalBackupDirectory,
-  supportsDirectoryPicker,
-  syncPendingLocalBackups,
-} from '../../lib/backup/localSync';
 import { syncDesktopLocalBackups } from '../../lib/backup/desktopLocalSync';
 import { onApiOnline } from '../../lib/api/client';
 import { openAuthorizationUrl } from '../../lib/oauth/openAuthorizationUrl';
@@ -77,12 +71,11 @@ export function BackupPanel() {
   });
 
   const syncLocal = useCallback(async () => {
-    if (!apiReady) return;
+    if (!apiReady || !desktop) return;
     try {
-      const result =
-        desktop && settings?.local_mode === 'desktop' && settings?.local_folder_path
-          ? await syncDesktopLocalBackups(runs, settings.local_folder_path)
-          : await syncPendingLocalBackups(runs, (id, checksum) => markBackupLocalSynced(id, checksum));
+      const result = settings?.local_mode === 'desktop' && settings?.local_folder_path
+        ? await syncDesktopLocalBackups(runs, settings.local_folder_path, settings)
+        : { synced: 0 };
       if (result.synced > 0) {
         showToast(`تمت مزامنة ${result.synced} نسخة محلياً`, 'ok');
         await queryClient.invalidateQueries({ queryKey: ['backup-runs'] });
@@ -90,7 +83,7 @@ export function BackupPanel() {
     } catch (error) {
       showToast(error.message || 'تعذر المزامنة المحلية', 'error');
     }
-  }, [apiReady, runs, queryClient, desktop, settings?.local_folder_path, settings?.local_mode]);
+  }, [apiReady, runs, queryClient, desktop, settings]);
 
   const refreshGoogleConnection = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['backup-settings'] });
@@ -111,9 +104,9 @@ export function BackupPanel() {
   }, [refreshGoogleConnection]);
 
   useEffect(() => {
-    if (!apiReady) return undefined;
+    if (!apiReady || !desktop) return undefined;
     syncLocal();
-    const timer = setInterval(syncLocal, desktop ? 120_000 : 60_000);
+    const timer = setInterval(syncLocal, 120_000);
     const offOnline = onApiOnline((online) => {
       if (online) syncLocal();
     });
@@ -126,26 +119,23 @@ export function BackupPanel() {
   async function chooseLocalFolder() {
     setBusy('local');
     try {
-      if (desktop && window.oday?.backup?.pickFolder) {
-        const picked = await window.oday.backup.pickFolder();
-        if (!picked?.path) return;
-        await testBackupLocalFolder(picked.path);
-        await patchSettings.mutateAsync({
-          local_folder_path: picked.path,
-          local_folder_label: picked.label || picked.path,
-          local_mode: 'desktop',
-        });
-        showToast('تم اختيار مجلد النسخ المحلي', 'ok');
+      if (!desktop || !window.oday?.backup?.pickFolder) {
+        showToast('اختيار مجلد النسخ المحلي متاح من تطبيق Windows فقط', 'error');
         return;
       }
-      const handle = await pickLocalBackupDirectory();
+      const picked = await window.oday.backup.pickFolder();
+      if (!picked?.path) return;
+      await testBackupLocalFolder(picked.path);
       await patchSettings.mutateAsync({
-        local_folder_label: handle.name,
-        local_mode: 'web',
+        local_folder_path: picked.path,
+        local_folder_label: picked.label || picked.path,
+        local_mode: 'desktop',
       });
-      showToast('تم ربط المجلد — ستُنسخ النسخ while التطبيق مفتوح', 'ok');
+      showToast('تم اختيار مجلد النسخ المحلي', 'ok');
     } catch (error) {
-      showToast(error.message || 'تعذر اختيار المجلد', 'error');
+      const message = String(error?.message || '');
+      if (/abort/i.test(message)) return;
+      showToast(message || 'تعذر اختيار المجلد', 'error');
     } finally {
       setBusy('');
     }
@@ -167,10 +157,7 @@ export function BackupPanel() {
 
   const webNotice = useMemo(() => {
     if (desktop) return null;
-    if (!supportsDirectoryPicker()) {
-      return 'المتصفح الحالي لا يدعم النسخ المحلي التلقائي — استخدم Chrome/Edge أو تطبيق Windows، أو نزّل النسخ يدوياً.';
-    }
-    return 'النسخ المحلي يعمل while التطبيق مفتوح في Chrome/Edge. Google Drive يعمل من الخادم دائماً.';
+    return 'النسخ المحلي التلقائي يتم على جهاز Windows في المكتب. هذا الجهاز يعرض حالة النسخ ويمكنه تنزيل نسخة مصرّح بها يدوياً.';
   }, [desktop]);
 
   if (!apiReady) {
@@ -280,27 +267,23 @@ export function BackupPanel() {
           <p className="text-[12px] break-all" style={{ color: C.inkSoft }}>
             {settings?.local_folder_path || settings?.local_folder_label || 'لم يُختر مجلد بعد'}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy === 'local'}
-              className="rounded-lg px-3 py-2 text-sm min-h-10 disabled:opacity-50"
-              style={{ background: C.sidebar, color: C.sidebarTitle }}
-              onClick={chooseLocalFolder}
-            >
-              {busy === 'local' ? '…' : 'اختيار مجلد'}
-            </button>
-            {!desktop && supportsDirectoryPicker() ? (
+          {desktop ? (
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="rounded-lg px-3 py-2 text-sm min-h-10"
-                style={{ background: C.paper, border: `1px solid ${C.border}`, color: C.ink }}
-                onClick={syncLocal}
+                disabled={busy === 'local'}
+                className="rounded-lg px-3 py-2 text-sm min-h-10 disabled:opacity-50"
+                style={{ background: C.sidebar, color: C.sidebarTitle }}
+                onClick={chooseLocalFolder}
               >
-                مزامنة محلية
+                {busy === 'local' ? '…' : 'اختيار مجلد'}
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <p className="text-[12px]" style={{ color: C.inkSoft }}>
+              اختيار المجلد والمزامنة المحلية يتمّان من تطبيق Windows فقط.
+            </p>
+          )}
         </div>
       </div>
 

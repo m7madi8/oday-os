@@ -1,7 +1,8 @@
 import { blobToBase64 } from '../api/client';
 import { downloadBackupRun, markBackupLocalSynced } from '../api/backup';
+import { filesSafeToDelete } from './windowsRetention';
 
-export async function syncDesktopLocalBackups(runs, folderPath) {
+export async function syncDesktopLocalBackups(runs, folderPath, settings = {}) {
   if (!folderPath || !window.oday?.backup?.writeFile) {
     return { synced: 0, skipped: runs.length };
   }
@@ -20,6 +21,17 @@ export async function syncDesktopLocalBackups(runs, folderPath) {
     });
     await markBackupLocalSynced(run.id, run.checksum_sha256);
     synced += 1;
+  }
+
+  if (window.oday?.backup?.listFiles && window.oday?.backup?.deleteFile) {
+    const localFiles = await window.oday.backup.listFiles(folderPath);
+    const removable = filesSafeToDelete(runs, settings, localFiles);
+    const verified = (runs || []).some((run) => run.local_status === 'success' || run.local_status === 'pending_sync');
+    if (verified) {
+      for (const name of removable) {
+        await window.oday.backup.deleteFile({ folder: folderPath, name });
+      }
+    }
   }
 
   return { synced, skipped: runs.length - synced };

@@ -1,6 +1,6 @@
 import { net } from 'electron';
 import { createHash } from 'node:crypto';
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readStoredKey } from './ipc/store';
 
@@ -63,6 +63,25 @@ export function startBackupBackgroundSync() {
           },
           body: JSON.stringify({ checksum: run.checksum_sha256 }),
         }).catch(() => undefined);
+      }
+
+      const known = new Set(runs.map((item) => item.file_name));
+      const keep = new Set(
+        runs
+          .filter((item) => {
+            const tier = item.retention_tier || item.type;
+            return tier === 'daily' || tier === 'monthly' || item.local_status === 'pending_sync';
+          })
+          .map((item) => item.file_name),
+      );
+      if (runs[0]?.file_name) keep.add(runs[0].file_name);
+      const names = await readdir(folder).catch(() => []);
+      for (const name of names) {
+        if (!/^ODAY-Backup_\d{4}_.+\.zip\.enc$/.test(name) || keep.has(name) || !known.has(name)) continue;
+        const target = path.join(folder, name);
+        const stat = await lstat(target).catch(() => null);
+        if (!stat || stat.isSymbolicLink() || !stat.isFile()) continue;
+        await unlink(target).catch(() => undefined);
       }
     } catch {
       /* background */

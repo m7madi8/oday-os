@@ -1,7 +1,7 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertIpcTrusted } from '../trustedOrigins';
 import { createHash } from 'node:crypto';
-import { access, constants, mkdir, rename, statfs, unlink, writeFile } from 'node:fs/promises';
+import { access, constants, lstat, mkdir, readdir, rename, statfs, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 function normalizePath(input: string) {
@@ -50,7 +50,7 @@ export function registerBackupIpc() {
 
   ipcMain.handle(
     'oday:backup:write-file',
-    async (event, payload: { folder: string; name: string; data: string }) => {
+    async (event, payload: { folder: string; name: string; data: string; checksum?: string }) => {
       guard(event);
       const folder = normalizePath(payload.folder);
       if (!folder || !payload.name) throw new Error('invalid_payload');
@@ -66,6 +66,33 @@ export function registerBackupIpc() {
       }
       await rename(part, target);
       return { ok: true, path: target, checksum_sha256: digest };
+    },
+  );
+
+  ipcMain.handle('oday:backup:list-files', async (event, folderPath: string) => {
+    guard(event);
+    const folder = normalizePath(folderPath);
+    if (!folder) throw new Error('مسار غير صالح');
+    const names = await readdir(folder);
+    return names.filter((name) => /^ODAY-Backup_\d{4}_.+\.zip\.enc$/.test(name));
+  });
+
+  ipcMain.handle(
+    'oday:backup:delete-file',
+    async (event, payload: { folder: string; name: string }) => {
+      guard(event);
+      const folder = normalizePath(payload.folder);
+      const name = path.basename(String(payload.name || ''));
+      if (!folder || !/^ODAY-Backup_\d{4}_.+\.zip\.enc$/.test(name)) {
+        throw new Error('ملف غير مصرح بحذفه');
+      }
+      const target = path.join(folder, name);
+      const stat = await lstat(target);
+      if (stat.isSymbolicLink() || !stat.isFile()) {
+        throw new Error('مسار غير آمن');
+      }
+      await unlink(target);
+      return { ok: true };
     },
   );
 }
