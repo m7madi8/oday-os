@@ -1,0 +1,70 @@
+name: ODAY Windows 1.2.1 candidate verification
+
+on:
+  push:
+    branches: ['build/windows-1.2.1']
+    paths: ['.github/workflows/windows-1.2.1-candidate.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oday-windows-1-2-1-candidate
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3449ac123cbdbafbede2e6909541c57e6498d82b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Set forward-only Windows version
+        run: npm version 1.2.1 --no-git-tag-version --allow-same-version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test dashboard and Windows backup file safety
+        run: npm test
+      - name: Typecheck Electron
+        run: npx --no-install tsc --noEmit -p electron/tsconfig.json
+      - name: Build installer without publishing
+        run: npm run desktop:dist
+      - name: Validate installer and updater metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-Item release/ODAY-OS-Setup.exe
+          if ($exe.Length -lt 10000000) { throw 'Installer unexpectedly small' }
+          $blockmap = Get-Item release/ODAY-OS-Setup.exe.blockmap
+          if ($blockmap.Length -lt 100) { throw 'Blockmap missing or empty' }
+          $metadata = Get-Content release/latest.yml -Raw
+          if ($metadata -notmatch '(?m)^version:\s*[''"]?1\.2\.1[''"]?\s*$') { throw 'Wrong latest.yml version' }
+          if ($metadata -notmatch '(?m)^path:\s*[''"]?ODAY-OS-Setup\.exe[''"]?\s*$') { throw 'Wrong installer path' }
+          $digest = (Get-FileHash $exe.FullName -Algorithm SHA512).Hash
+          $expected = [Convert]::ToBase64String([Convert]::FromHexString($digest))
+          if ($metadata -notmatch ('(?m)^sha512:\s*[''"]?' + [regex]::Escape($expected) + '[''"]?\s*$')) { throw 'Updater SHA512 mismatch' }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ODAY-OS-Setup.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          "Installer bytes: $($exe.Length)"
+          "SHA256: $hash"
+          "Authenticode: $((Get-AuthenticodeSignature $exe.FullName).Status)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oday-windows-1.2.1-verified
+          path: |
+            dashboard/release/ODAY-OS-Setup.exe
+            dashboard/release/ODAY-OS-Setup.exe.blockmap
+            dashboard/release/latest.yml
+            dashboard/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
