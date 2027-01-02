@@ -1,23 +1,9 @@
 import { net } from 'electron';
-import { createHash } from 'node:crypto';
-import { lstat, mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { readStoredKey } from './ipc/store';
+import { nativeBackupFiles } from './ipc/backup';
+import { PRODUCTION_API_URL } from './canonical';
 
 const POLL_MS = 5 * 60_000;
-
-async function atomicWrite(folder: string, name: string, bytes: Buffer, checksum?: string) {
-  const target = path.join(folder, path.basename(name));
-  const part = `${target}.part`;
-  await mkdir(folder, { recursive: true });
-  await writeFile(part, bytes);
-  const digest = createHash('sha256').update(bytes).digest('hex');
-  if (checksum && checksum !== digest) {
-    await unlink(part).catch(() => undefined);
-    throw new Error('checksum_mismatch');
-  }
-  await rename(part, target);
-}
 
 function stripApiRoot(value: string | null) {
   if (!value) return '';
@@ -25,19 +11,25 @@ function stripApiRoot(value: string | null) {
 }
 
 export function startBackupBackgroundSync() {
+  let running = false;
   const run = async () => {
-    if (!net.isOnline()) return;
+    if (running || !net.isOnline()) return;
     const token = readStoredKey('token');
     const apiRoot = stripApiRoot(readStoredKey('serverUrl'));
-    if (!token || !apiRoot) return;
+    if (!token || apiRoot !== PRODUCTION_API_URL) return;
 
+    running = true;
     try {
       const runsRes = await fetch(`${apiRoot}/api/backup/runs`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(120_000),
         headers: { 'X-API-TOKEN': token, Accept: 'application/json' },
       });
       if (!runsRes.ok) return;
       const { runs = [] } = await runsRes.json();
       const settingsRes = await fetch(`${apiRoot}/api/backup/settings`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(120_000),
         headers: { 'X-API-TOKEN': token, Accept: 'application/json' },
       });
       if (!settingsRes.ok) return;
@@ -45,17 +37,22 @@ export function startBackupBackgroundSync() {
       const folder = settingsPayload?.settings?.local_folder_path;
       const mode = settingsPayload?.settings?.local_mode;
       if (!folder || mode !== 'desktop') return;
+      await nativeBackupFiles().test(folder);
 
       for (const run of runs) {
         if (run.local_status !== 'pending_sync' || !run.checksum_sha256) continue;
         const fileRes = await fetch(`${apiRoot}/api/backup/runs/${run.id}/download`, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(120_000),
           headers: { 'X-API-TOKEN': token },
         });
         if (!fileRes.ok) continue;
         const bytes = Buffer.from(await fileRes.arrayBuffer());
-        await atomicWrite(folder, run.file_name, bytes, run.checksum_sha256);
+        await nativeBackupFiles().write(folder, run.file_name, bytes, run.checksum_sha256);
         await fetch(`${apiRoot}/api/backup/runs/${run.id}/local-synced`, {
           method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(120_000),
           headers: {
             'X-API-TOKEN': token,
             Accept: 'application/json',
@@ -65,7 +62,7 @@ export function startBackupBackgroundSync() {
         }).catch(() => undefined);
       }
 
-      const known = new Set(runs.map((item: { file_name: string }) => item.file_name));
+      const known = new Set(runs.filter((item: { local_status: string }) => item.local_status === 'success').map((item: { file_name: string }) => item.file_name));
       const ordered = [...runs].sort((a: { started_at?: string }, b: { started_at?: string }) =>
         String(b.started_at || '').localeCompare(String(a.started_at || '')),
       );
@@ -94,16 +91,15 @@ export function startBackupBackgroundSync() {
         .forEach((item: { file_name?: string }) => {
           if (item.file_name) keep.add(item.file_name);
         });
-      const names = await readdir(folder).catch(() => []);
+      const names = await nativeBackupFiles().list(folder);
       for (const name of names) {
-        if (!/^ODAY-Backup_\d{4}_.+\.zip\.enc$/.test(name) || keep.has(name) || !known.has(name)) continue;
-        const target = path.join(folder, name);
-        const stat = await lstat(target).catch(() => null);
-        if (!stat || stat.isSymbolicLink() || !stat.isFile()) continue;
-        await unlink(target).catch(() => undefined);
+        if (keep.has(name) || !known.has(name)) continue;
+        await nativeBackupFiles().remove(folder, name).catch(() => undefined);
       }
     } catch {
-      /* background */
+      /* background — retry at the next interval */
+    } finally {
+      running = false;
     }
   };
 

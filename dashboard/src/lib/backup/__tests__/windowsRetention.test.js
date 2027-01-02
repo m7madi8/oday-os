@@ -12,11 +12,13 @@ describe('windowsRetention', () => {
       {
         file_name: 'ODAY-Backup_0002_2027-01-02_120000_daily.zip.enc',
         retention_tier: 'daily',
+        local_status: 'success',
         started_at: '2027-01-02T12:00:00Z',
       },
       {
         file_name: 'ODAY-Backup_0001_2026-01-01_120000_auto.zip.enc',
         retention_tier: 'intraday',
+        local_status: 'success',
         started_at: '2026-01-01T12:00:00Z',
       },
     ];
@@ -25,6 +27,7 @@ describe('windowsRetention', () => {
       { retention_intraday_hours: 48, retention_daily_count: 30, retention_monthly_count: 12 },
       [
         'notes.txt',
+        'ODAY-Backup_9999_2026-01-01_120000_auto.zip.enc',
         'ODAY-Backup_0001_2026-01-01_120000_auto.zip.enc',
         'ODAY-Backup_0002_2027-01-02_120000_daily.zip.enc',
       ],

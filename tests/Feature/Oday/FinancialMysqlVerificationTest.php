@@ -185,7 +185,7 @@ class FinancialMysqlVerificationTest extends TestCase
         ])->assertOk();
         $pid = $this->decodePrimaryKey($project->json('data.id'));
 
-        DB::table('payments')->insert($this->paymentRow($jod, '1.234', '2026-03-15', Payment::STATUS_COMPLETED) + ['project_id' => $pid]);
+        DB::table('payments')->insert($this->paymentRow($jod, '1.234001', '2026-03-15', Payment::STATUS_COMPLETED) + ['project_id' => $pid]);
         $paymentId = DB::table('payments')->insertGetId($this->paymentRow($jod, '5.678901', '2026-03-16', Payment::STATUS_PARTIALLY_REFUNDED, '0.000001'));
         $invoiceId = DB::table('invoices')->insertGetId([
             'client_id' => $this->client->id, 'user_id' => $this->user->id,
@@ -195,7 +195,8 @@ class FinancialMysqlVerificationTest extends TestCase
         ]);
         DB::table('paymentables')->insert([
             'payment_id' => $paymentId, 'paymentable_id' => $invoiceId,
-            'paymentable_type' => 'invoices', 'amount' => '2.345678', 'refunded' => '0.000001',
+            // The legacy allocation columns store DECIMAL(16,4), unlike payments (20,6).
+            'paymentable_type' => 'invoices', 'amount' => '2.3456', 'refunded' => '0.0001',
             'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('payments')->insert($this->paymentRow($usd, '9.00', '2026-03-15', Payment::STATUS_COMPLETED) + ['project_id' => $pid]);
@@ -203,12 +204,12 @@ class FinancialMysqlVerificationTest extends TestCase
 
         $summary = app(\App\Services\Oday\ProjectProfitService::class)->summarize($this->company->id, $pid, 2026);
         $rows = collect($summary['currencies'])->keyBy('currency_code');
-        $this->assertSame('3.579677', $rows['JOD']['profit']);
+        $this->assertSame('3.579501', $rows['JOD']['profit']);
         $this->assertSame('9.00', $rows['USD']['profit']);
 
         $report = app(OdayOfficeReportService::class)->summarize($this->company->id, 2026, null);
         $row = collect($report['projectProfitRows'])->firstWhere('id', $pid);
-        $this->assertStringContainsString('3.579677 JOD', $row['profitLabel']);
+        $this->assertStringContainsString('3.579501 JOD', $row['profitLabel']);
         $this->assertStringContainsString('9.00 USD', $row['profitLabel']);
         $this->assertNull($row['profit']);
     }

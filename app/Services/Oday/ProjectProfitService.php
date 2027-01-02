@@ -37,8 +37,8 @@ final class ProjectProfitService
     }
 
     /**
-     * Shared by the project card and office report. Sum the stored DECIMAL(20,6)
-     * values without an intermediate float or per-row rounding. An explicitly
+     * Shared by the project card and office report. Sum the stored DECIMAL amounts (payments/expenses: 6 places,
+     * legacy payment allocations: 4 places) without an intermediate float or per-row rounding. An explicitly
      * assigned payment belongs to that project; otherwise use invoice allocations
      * only (not the full payment once per invoice/project). Keep currencies apart.
      *

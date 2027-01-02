@@ -11,6 +11,7 @@ export function isManagedBackupFile(name) {
  */
 export function filesSafeToDelete(runs, settings, localFiles) {
   const keep = new Set();
+  const known = new Set((runs || []).filter((run) => run.local_status === 'success').map((run) => run.file_name));
   const hours = Math.max(24, Number(settings?.retention_intraday_hours) || 48);
   const dailyKeep = Math.max(1, Number(settings?.retention_daily_count) || 30);
   const monthlyKeep = Math.max(1, Number(settings?.retention_monthly_count) || 12);
@@ -19,7 +20,7 @@ export function filesSafeToDelete(runs, settings, localFiles) {
 
   ordered.forEach((run, index) => {
     if (!isManagedBackupFile(run.file_name)) return;
-    if (index === 0) keep.add(run.file_name);
+    if (index === 0 || run.local_status === 'pending_sync') keep.add(run.file_name);
     const tier = run.retention_tier || run.type;
     if ((tier === 'intraday' || tier === 'auto') && run.started_at && Date.parse(run.started_at) >= cutoff) {
       keep.add(run.file_name);
@@ -35,5 +36,5 @@ export function filesSafeToDelete(runs, settings, localFiles) {
     .slice(0, monthlyKeep)
     .forEach((run) => keep.add(run.file_name));
 
-  return (localFiles || []).filter((name) => isManagedBackupFile(name) && !keep.has(name));
+  return (localFiles || []).filter((name) => isManagedBackupFile(name) && known.has(name) && !keep.has(name));
 }
