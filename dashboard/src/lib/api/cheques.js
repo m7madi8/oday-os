@@ -27,16 +27,26 @@ export function getCheque(id) {
   return api(`/api/v1/cheques/${id}`);
 }
 
-export function createCheque(body) {
-  return api('/api/v1/cheques', { method: 'POST', body });
+export function createCheque(body, idempotencyKey) {
+  const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `chq-${Date.now()}`);
+  return api('/api/v1/cheques', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body,
+  });
 }
 
 export function updateCheque(id, body) {
   return api(`/api/v1/cheques/${id}`, { method: 'PUT', body });
 }
 
-export function transitionCheque(id, body) {
-  return api(`/api/v1/cheques/${id}/transition`, { method: 'POST', body });
+export function transitionCheque(id, body, idempotencyKey) {
+  const key = idempotencyKey || `chq-tr-${id}-${body?.status || 'x'}`;
+  return api(`/api/v1/cheques/${id}/transition`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': String(key).slice(0, 80) },
+    body,
+  });
 }
 
 export function deleteCheque(id) {

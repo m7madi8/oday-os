@@ -15,7 +15,7 @@ import { C, CURRENCIES, FONT_HEAD, PALETTES } from '../theme';
 import { BrandLogo } from '../components/BrandLogo';
 import { Field, SectionCard, Segmented, SelectInput, TextArea, TextInput } from '../components/settings/Fields';
 import { COUNTRY_CODES, createId, DEFAULT_OFFICE_SETTINGS, mergeOfficeSettings } from '../lib/officeSettings';
-import { saveOfficeSettingsApi } from '../lib/api/office';
+import { fetchOfficeSettings, saveOfficeSettingsApi } from '../lib/api/office';
 import { getItem, setItem } from '../lib/storage';
 import { BackupPanel } from '../components/backup/BackupPanel';
 import { DashboardClientsConfig } from '../components/settings/DashboardClientsConfig';
@@ -184,7 +184,7 @@ export function Settings({ settings, onChange, onSave, status, loaded, onImporte
     if (!confirmImport) return;
     try {
       if (confirmImport.officeSettings) {
-        await saveOfficeSettingsApi(mergeOfficeSettings(confirmImport.officeSettings));
+        await saveOfficeSettingsApi(mergeOfficeSettings(confirmImport.officeSettings), (await fetchOfficeSettings())?.updated_at || 0);
       }
       if (confirmImport.dashboardSettings) {
         await setItem('dashboard-settings', JSON.stringify(confirmImport.dashboardSettings));

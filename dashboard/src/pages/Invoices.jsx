@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Package, Plus, Printer, Search } from 'lucide-react';
 import { createInvoice, downloadInvoicePdf, listInvoices, updateInvoice } from '../lib/api/invoices';
@@ -68,6 +68,7 @@ export function Invoices({ hidden }) {
     [allRows, year, month, status, tag, search, sort],
   );
 
+  const createKey = useRef('');
   const canCreate = canUser(session?.user, 'create_invoice');
   const total = allRows.length;
   const shown = filtered.length;
@@ -80,17 +81,21 @@ export function Invoices({ hidden }) {
       if (editing) {
         return updateInvoice(editing.id, { line_items, public_notes: notes });
       }
+      if (!createKey.current) {
+        createKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `inv-${Date.now()}`;
+      }
       return createInvoice({
         client_id: clientId,
         date: todayIso(),
         line_items,
-      });
+      }, createKey.current);
     },
     onSuccess: async () => {
       await invalidateFinance();
       setOpen(false);
       setEditing(null);
       setCost('');
+      createKey.current = '';
       showToast(editing ? 'تم تحديث الفاتورة' : 'تم إنشاء الفاتورة', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),

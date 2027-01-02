@@ -139,6 +139,12 @@ export function applyOfficeAppearance(settings) {
   setAppCurrency(settings.paymentCurrency);
 }
 
+let officeUpdatedAt = 0;
+
+export function getOfficeSettingsUpdatedAt() {
+  return officeUpdatedAt;
+}
+
 export async function loadOfficeSettings() {
   if (isLocalToken(await getToken())) {
     return { ...DEFAULT_OFFICE_SETTINGS };
@@ -146,6 +152,7 @@ export async function loadOfficeSettings() {
   try {
     const res = await fetchOfficeSettings();
     if (res && res.settings) {
+      officeUpdatedAt = Number(res.updated_at) || 0;
       return mergeOfficeSettings(res.settings);
     }
   } catch {
@@ -156,5 +163,7 @@ export async function loadOfficeSettings() {
 
 export async function saveOfficeSettings(settings) {
   if (isLocalToken(await getToken())) return;
-  await saveOfficeSettingsApi(settings);
+  const saved = await saveOfficeSettingsApi(settings, officeUpdatedAt);
+  officeUpdatedAt = Number(saved?.updated_at) || officeUpdatedAt;
+  return saved;
 }

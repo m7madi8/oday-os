@@ -23,7 +23,9 @@ import { Reports } from './pages/Reports';
 import { DeadDebts } from './pages/DeadDebts';
 import { ActivityLog } from './pages/ActivityLog';
 import { Login } from './pages/Login';
-import { getItem, setItem } from './lib/storage';
+import { getItem, setItem, syncFromServer } from './lib/storage';
+import { api } from './lib/api/client';
+import { invalidateFinance } from './lib/query';
 import {
   DEFAULT_OFFICE_SETTINGS,
   applyOfficeAppearance,
@@ -81,6 +83,7 @@ export default function App() {
   const [routePath, setRoutePath] = useState(() => getAppPath());
   const saveTimer = useRef(null);
   const skipOfficeSave = useRef(true);
+  const saveStatusRef = useRef('idle');
   const navGroups = useMemo(() => filterNavGroups(NAV_GROUPS, session?.user), [session]);
 
   const handleNavigate = useCallback((nextPage) => {
@@ -150,6 +153,56 @@ export default function App() {
   }, [year, hidden, ready, session]);
 
   useEffect(() => {
+    if (!session) return undefined;
+    let cancelled = false;
+    let lastRevision = '';
+    let failures = 0;
+    const tick = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      try {
+        const payload = await api('/api/oday/mobile/revision');
+        const revision = String(payload?.revision || '');
+        failures = 0;
+        if (lastRevision && revision && revision !== lastRevision) {
+          await invalidateFinance();
+          await syncFromServer();
+          window.dispatchEvent(new Event('oday:office-revision'));
+          if (saveStatusRef.current !== 'saving') {
+            const officeData = await loadOfficeSettings();
+            skipOfficeSave.current = true;
+            setOffice(officeData);
+            applyOfficeAppearance(officeData);
+          }
+        }
+        if (revision) lastRevision = revision;
+      } catch {
+        failures += 1;
+      }
+    };
+    const delay = () => Math.min(30_000, 4_000 + failures * 2_000);
+    let timer = 0;
+    const loop = () => {
+      timer = window.setTimeout(async () => {
+        await tick();
+        if (!cancelled) loop();
+      }, delay());
+    };
+    void tick();
+    loop();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [session]);
+
+  useEffect(() => {
     if (!officeReady || !session) return undefined;
     applyOfficeAppearance(office);
     if (skipOfficeSave.current) {
@@ -157,13 +210,19 @@ export default function App() {
       return undefined;
     }
     setSaveStatus('saving');
+    saveStatusRef.current = 'saving';
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
         await saveOfficeSettings(office);
         setSaveStatus('saved');
-      } catch {
+        saveStatusRef.current = 'saved';
+      } catch (error) {
         setSaveStatus('idle');
+        saveStatusRef.current = 'idle';
+        if (String(error?.message || '').includes('conflict') || error?.status === 409) {
+          showToast('تعارض في إعدادات المكتب — توجد نسخة أحدث. حدّث الصفحة قبل إعادة الحفظ.', 'error');
+        }
       }
     }, 700);
     return () => {

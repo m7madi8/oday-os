@@ -1,25 +1,50 @@
-import { getItem, setItem } from '../storage';
+import { api } from '../api/client';
 
 export const DEAD_DEBTS_STORAGE_KEY = 'dead-debts-v1';
 
-function parseList(raw) {
-  if (!raw) return [];
-  try {
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
 export async function loadDeadDebts() {
-  const res = await getItem(DEAD_DEBTS_STORAGE_KEY);
-  return parseList(res?.value);
+  const res = await api('/api/oday/mobile/dead-debts');
+  return Array.isArray(res?.data) ? res.data : [];
 }
 
-export async function saveDeadDebts(rows) {
-  await setItem(DEAD_DEBTS_STORAGE_KEY, JSON.stringify(rows));
-  return rows;
+export async function createDeadDebt(row) {
+  const res = await api('/api/oday/mobile/dead-debts', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `dead-debt-create-${row.id}` },
+    body: row,
+  });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+export async function updateDeadDebt(row) {
+  const res = await api(`/api/oday/mobile/dead-debts/${encodeURIComponent(row.id)}`, {
+    method: 'PUT',
+    body: {
+      client_name: row.client_name,
+      amount: row.amount,
+      debt_year: row.debt_year,
+      notes: row.notes,
+      expected_revision: Number(row.revision) || 1,
+    },
+  });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+export async function deleteDeadDebt(row) {
+  const res = await api(`/api/oday/mobile/dead-debts/${encodeURIComponent(row.id)}`, {
+    method: 'DELETE',
+    body: { expected_revision: Number(row.revision) || 1 },
+  });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+export async function importMissingDeadDebts(rows) {
+  const res = await api('/api/oday/mobile/dead-debts/import-missing', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `dead-debt-import-${rows.map((row) => row.id).join('-').slice(0, 60)}` },
+    body: { records: rows },
+  });
+  return Array.isArray(res?.data) ? res.data : [];
 }
 
 export function createDeadDebtId() {
@@ -37,6 +62,7 @@ export function normalizeDeadDebt(row) {
     debt_year: row.debt_year ? String(row.debt_year) : '',
     notes: String(row.notes || '').trim(),
     created_at: Number(row.created_at) || Date.now(),
-    updated_at: Date.now(),
+    updated_at: Number(row.updated_at) || Date.now(),
+    revision: Number(row.revision) || 1,
   };
 }

@@ -13,6 +13,11 @@ export function listPayments(params = {}) {
   });
 }
 
-export function createPayment(body) {
-  return api('/api/v1/payments', { method: 'POST', body });
+export function createPayment(body, idempotencyKey) {
+  const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `pay-${Date.now()}`);
+  return api('/api/v1/payments', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body: { ...body, idempotency_key: String(key).slice(0, 64) },
+  });
 }

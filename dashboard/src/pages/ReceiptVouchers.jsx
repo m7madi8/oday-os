@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Banknote, Plus, ScrollText, Search } from 'lucide-react';
 import { createCheque, listCheques } from '../lib/api/cheques';
@@ -57,6 +57,8 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
   const [chequeNumber, setChequeNumber] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [chequeNotes, setChequeNotes] = useState('');
+  const cashKey = useRef('');
+  const chequeKey = useRef('');
 
   const canCreate = canUser(session?.user, 'create_payment');
   const needle = search.trim().toLowerCase();
@@ -100,11 +102,14 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
     mutationFn: () => {
       const parsed = parseDecimalAmount(amount);
       if (!parsed) return Promise.reject(new Error('المبلغ غير صالح'));
+      if (!cashKey.current) {
+        cashKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `pay-${Date.now()}`;
+      }
       return createPayment({
         client_id: clientId,
         amount: parsed,
         date: payDate || todayIso(),
-      });
+      }, cashKey.current);
     },
     onSuccess: async () => {
       await invalidateFinance();
@@ -112,6 +117,7 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
       setAmount('');
       setClientId('');
       setPayDate(todayIso());
+      cashKey.current = '';
       showToast('تم تسجيل سند قبض (كاش)', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),
@@ -119,20 +125,26 @@ export function ReceiptVouchers({ hidden, onOpenCheques }) {
 
   const chequeMutation = useMutation({
     mutationFn: () =>
-      createCheque({
-        direction: 'incoming',
-        client_id: clientId,
-        number: chequeNumber.trim(),
-        cheque_number: chequeNumber.trim(),
-        amount: amount.trim(),
-        issue_date: todayIso(),
-        due_date: dueDate || undefined,
-        notes: chequeNotes || undefined,
-        currency_code: 'ILS',
-      }),
+      (() => {
+        if (!chequeKey.current) {
+          chequeKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `chq-${Date.now()}`;
+        }
+        return createCheque({
+          direction: 'incoming',
+          client_id: clientId,
+          number: chequeNumber.trim(),
+          cheque_number: chequeNumber.trim(),
+          amount: amount.trim(),
+          issue_date: todayIso(),
+          due_date: dueDate || undefined,
+          notes: chequeNotes || undefined,
+          currency_code: 'ILS',
+        }, chequeKey.current);
+      })(),
     onSuccess: async () => {
       await invalidateFinance();
       setChequeOpen(false);
+      chequeKey.current = '';
       setAmount('');
       setClientId('');
       setChequeNumber('');

@@ -19,8 +19,13 @@ export function getInvoice(id) {
   return api(`/api/v1/invoices/${id}`, { query: { include: 'client' } });
 }
 
-export function createInvoice(body) {
-  return api('/api/v1/invoices', { method: 'POST', body });
+export function createInvoice(body, idempotencyKey) {
+  const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `inv-${Date.now()}`);
+  return api('/api/v1/invoices', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body,
+  });
 }
 
 export function updateInvoice(id, body) {

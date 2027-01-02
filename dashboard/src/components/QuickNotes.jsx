@@ -16,17 +16,30 @@ export function QuickNotes({ variant = 'default' }) {
   const [loaded, setLoaded] = useState(false);
   const timerRef = useRef(null);
   const areaRef = useRef(null);
+  const dirtyRef = useRef(false);
+  const focusedRef = useRef(false);
 
   useEffect(() => {
-    (async () => {
+    let cancelled = false;
+    const load = async () => {
+      if (dirtyRef.current || focusedRef.current) return;
       try {
         const res = await getItem('quick-notes');
-        if (res && typeof res.value === 'string') setNotes(res.value);
+        if (!cancelled && res && typeof res.value === 'string') setNotes(res.value);
       } catch {
         /* keep empty notes if storage is unavailable */
       }
-      setLoaded(true);
-    })();
+      if (!cancelled) setLoaded(true);
+    };
+    void load();
+    const onRevision = () => {
+      void load();
+    };
+    window.addEventListener('oday:office-revision', onRevision);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('oday:office-revision', onRevision);
+    };
   }, []);
 
   useEffect(() => {
@@ -35,6 +48,7 @@ export function QuickNotes({ variant = 'default' }) {
 
   function handleChange(e) {
     const v = e.target.value;
+    dirtyRef.current = true;
     setNotes(v);
     autosize(e.target, isDesk ? 280 : 72);
     setStatus('saving');
@@ -42,9 +56,13 @@ export function QuickNotes({ variant = 'default' }) {
     timerRef.current = setTimeout(async () => {
       try {
         await setItem('quick-notes', v);
+        dirtyRef.current = false;
         setStatus('saved');
-      } catch {
+      } catch (error) {
         setStatus('idle');
+        if (String(error?.message || '').includes('تعارض')) {
+          setStatus('idle');
+        }
       }
     }, 700);
   }
@@ -82,6 +100,12 @@ export function QuickNotes({ variant = 'default' }) {
         ref={areaRef}
         value={notes}
         onChange={handleChange}
+        onFocus={() => {
+          focusedRef.current = true;
+        }}
+        onBlur={() => {
+          focusedRef.current = false;
+        }}
         rows={3}
         disabled={!loaded}
         aria-label="مذكّرات المكتب"

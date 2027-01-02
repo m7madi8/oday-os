@@ -54,19 +54,19 @@ function metaKey(key) {
 }
 
 function readMeta(key) {
-  if (!persistent) return { updated_at: 0, dirty: false };
+  if (!persistent) return { updated_at: 0, dirty: false, conflict: false };
   try {
-    return JSON.parse(window.localStorage.getItem(metaKey(key)) || 'null') || { updated_at: 0, dirty: false };
+    return JSON.parse(window.localStorage.getItem(metaKey(key)) || 'null') || { updated_at: 0, dirty: false, conflict: false };
   } catch {
-    return { updated_at: 0, dirty: false };
+    return { updated_at: 0, dirty: false, conflict: false };
   }
 }
 
-function writeLocal(key, value, updatedAt, dirty) {
+function writeLocal(key, value, updatedAt, dirty, conflict = false) {
   const storageKey = namespacedKey(key);
   if (persistent) {
     window.localStorage.setItem(storageKey, value);
-    window.localStorage.setItem(metaKey(key), JSON.stringify({ updated_at: updatedAt, dirty }));
+    window.localStorage.setItem(metaKey(key), JSON.stringify({ updated_at: updatedAt, dirty, conflict }));
     return;
   }
   memory.set(storageKey, value);
@@ -111,18 +111,19 @@ async function flushDirty() {
     const companyId = scoped.slice(0, sep);
     const key = scoped.slice(sep + 2);
     if (companyId !== activeCompanyId) return;
+    if (key === 'dead-debts-v1') return;
     const meta = readMeta(key);
     const value = readLocal(key);
     if (!meta.dirty || value == null) return;
     try {
-      await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
+      const saved = await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
         method: 'PUT',
-        body: { value, updated_at: meta.updated_at || Date.now() },
+        body: { value, expected_updated_at: meta.updated_at || 0 },
       });
-      writeLocal(key, value, meta.updated_at || Date.now(), false);
+      writeLocal(key, value, Number(saved?.updated_at) || meta.updated_at || 0, false, false);
     } catch (err) {
-      if (err?.status === 409 && err?.payload?.server_updated_at) {
-        writeLocal(key, value, Number(err.payload.server_updated_at), true);
+      if (err?.status === 409) {
+        writeLocal(key, value, meta.updated_at || 0, true, true);
       }
     }
   }));
@@ -148,9 +149,9 @@ export async function syncFromServer() {
       Object.entries(items).forEach(([key, row]) => {
         const meta = readMeta(key);
         const remoteUpdated = Number(row?.updated_at) || 0;
-        if (meta.dirty && meta.updated_at > remoteUpdated) return;
+        if (meta.dirty || meta.conflict) return;
         if (typeof row?.value === 'string' && remoteUpdated >= meta.updated_at) {
-          writeLocal(key, row.value, remoteUpdated, false);
+          writeLocal(key, row.value, remoteUpdated, false, false);
         }
       });
       emit('synced');
@@ -166,29 +167,30 @@ export async function syncFromServer() {
 export async function getItem(key) {
   await resolveCompanyId();
   await syncFromServer();
-  return { value: readLocal(key) };
+  return { value: readLocal(key), updated_at: readMeta(key).updated_at || 0, conflict: Boolean(readMeta(key).conflict) };
 }
 
 export async function setItem(key, value) {
   await resolveCompanyId();
-  const updatedAt = Date.now();
-  writeLocal(key, value, updatedAt, true);
+  const meta = readMeta(key);
+  writeLocal(key, value, meta.updated_at || 0, true, false);
   if (await usesLocalSession()) {
     emit('offline');
     return;
   }
   emit('syncing');
   try {
-    await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
+    const saved = await api(`/api/oday/mobile/items/${encodeURIComponent(key)}`, {
       method: 'PUT',
-      body: { value, updated_at: updatedAt },
+      body: { value, expected_updated_at: meta.updated_at || 0 },
     });
-    writeLocal(key, value, updatedAt, false);
+    writeLocal(key, value, Number(saved?.updated_at) || 0, false, false);
     emit('synced');
   } catch (err) {
     if (err?.status === 409) {
+      writeLocal(key, value, meta.updated_at || 0, true, true);
       emit('synced');
-      throw new Error('تعارض في الحفظ — حدّث الصفحة ثم أعد المحاولة.');
+      throw new Error('تعارض في الحفظ — توجد نسخة أحدث على الخادم. حدّث ثم أعد المحاولة.');
     }
     emit('offline');
     throw new Error('تعذر حفظ البيانات على الخادم');

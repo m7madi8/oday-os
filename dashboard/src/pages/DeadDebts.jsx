@@ -14,10 +14,13 @@ import {
   sumDeadDebtAmounts,
 } from '../lib/deadDebts/deadDebtFilters';
 import {
+  createDeadDebt,
   createDeadDebtId,
+  deleteDeadDebt,
+  importMissingDeadDebts,
   loadDeadDebts,
   normalizeDeadDebt,
-  saveDeadDebts,
+  updateDeadDebt,
 } from '../lib/deadDebts/deadDebtStorage';
 import { DeadDebtMigrationBanner } from '../components/deadDebts/DeadDebtMigrationBanner';
 import { getSyncStatus, onSyncStatus } from '../lib/storage';
@@ -77,9 +80,11 @@ export function DeadDebts({ hidden }) {
   const grandTotal = useMemo(() => sumDeadDebtAmounts(allRows), [allRows]);
 
   const persist = useMutation({
-    mutationFn: async (nextRows) => {
-      await saveDeadDebts(nextRows);
-      return nextRows;
+    mutationFn: async (payload) => {
+      if (payload.action === 'delete') return deleteDeadDebt(payload.row);
+      if (payload.action === 'update') return updateDeadDebt(payload.row);
+      if (payload.action === 'import') return importMissingDeadDebts(payload.rows);
+      return createDeadDebt(payload.row);
     },
     onSuccess: (nextRows) => {
       queryClient.setQueryData(keys.deadDebts(), nextRows);
@@ -118,22 +123,18 @@ export function DeadDebts({ hidden }) {
       return;
     }
 
+    const existing = form.id ? allRows.find((r) => r.id === form.id) : null;
     const payload = normalizeDeadDebt({
       id: form.id || createDeadDebtId(),
       client_name: name,
       amount,
       debt_year: form.debt_year,
       notes: form.notes,
-      created_at: form.id
-        ? allRows.find((r) => r.id === form.id)?.created_at
-        : Date.now(),
+      created_at: existing?.created_at || Date.now(),
+      revision: existing?.revision || 1,
     });
 
-    const next = form.id
-      ? allRows.map((row) => (row.id === form.id ? payload : row))
-      : [payload, ...allRows];
-
-    persist.mutate(next, {
+    persist.mutate(form.id ? { action: 'update', row: payload } : { action: 'create', row: payload }, {
       onSuccess: () => showToast(form.id ? 'تم تحديث السجل' : 'تمت إضافة الدين', 'ok'),
     });
   }
@@ -167,7 +168,8 @@ export function DeadDebts({ hidden }) {
       <DeadDebtMigrationBanner
         serverRows={allRows}
         onMerged={async (merged) => {
-          await saveDeadDebts(merged);
+          const next = await importMissingDeadDebts(merged);
+          queryClient.setQueryData(keys.deadDebts(), next);
         }}
         onDismissLegacy={() => {}}
       />
@@ -355,8 +357,7 @@ export function DeadDebts({ hidden }) {
         loading={persist.isPending}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
-          const next = allRows.filter((item) => item.id !== pendingDelete.id);
-          persist.mutate(next, {
+          persist.mutate({ action: 'delete', row: pendingDelete }, {
             onSuccess: () => {
               setPendingDelete(null);
               showToast('تم الحذف', 'ok');

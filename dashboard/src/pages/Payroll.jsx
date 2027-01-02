@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Banknote, Package, Pencil, Plus, Search } from 'lucide-react';
 import {
@@ -67,6 +67,7 @@ export function Payroll({ hidden }) {
   const [filter, setFilter] = useState('');
   const [employeeOpen, setEmployeeOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const payKey = useRef('');
   const [editing, setEditing] = useState(null);
   const [paying, setPaying] = useState(null);
   const [payEmployeeId, setPayEmployeeId] = useState('');
@@ -133,19 +134,23 @@ export function Payroll({ hidden }) {
       if (!targetId) throw new Error('اختر الموظف');
       const parsed = parseDecimalAmount(payForm.amount);
       if (!parsed) throw new Error('المبلغ غير صالح');
+      if (!payKey.current) {
+        payKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `payr-${Date.now()}`;
+      }
       return payEmployee(targetId, {
         amount: parsed,
         period,
         paid_on: payForm.paid_on,
         method: payForm.method,
         notes: payForm.notes.trim(),
-      });
+      }, payKey.current);
     },
     onSuccess: async () => {
       await invalidateFinance();
       setPayOpen(false);
       setPaying(null);
       setPayEmployeeId('');
+      payKey.current = '';
       showToast('تم صرف الراتب', 'ok');
     },
     onError: (error) => showToast(error.message, 'error'),

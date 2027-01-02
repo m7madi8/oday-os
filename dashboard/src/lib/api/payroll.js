@@ -25,8 +25,13 @@ export function deleteEmployee(id) {
   return api(`/api/v1/employees/${id}`, { method: 'DELETE' });
 }
 
-export function payEmployee(id, body) {
-  return api(`/api/v1/employees/${id}/pay`, { method: 'POST', body });
+export function payEmployee(id, body, idempotencyKey) {
+  const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `payr-${Date.now()}`);
+  return api(`/api/v1/employees/${id}/pay`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body,
+  });
 }
 
 export function listPayrollPayments(params = {}) {

@@ -12,7 +12,7 @@ export const queryClient = new QueryClient({
       retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 8_000),
       refetchOnReconnect: true,
       refetchOnWindowFocus: true,
-      refetchInterval: (query) => (query.state.status === 'error' ? false : 12_000),
+      refetchInterval: (query) => (query.state.status === 'error' ? 20_000 : 12_000),
       refetchIntervalInBackground: false,
     },
     mutations: {
@@ -47,7 +47,7 @@ export const keys = {
 export function invalidateFinance() {
   return queryClient.invalidateQueries({
     predicate: (query) =>
-      ['overview', 'projects', 'project', 'clients', 'client', 'invoices', 'payments', 'expenses', 'cheques', 'cheque', 'cheque-summary', 'documents', 'employees', 'payroll-payments', 'management-inspect', 'management-audits'].includes(
+      ['overview', 'projects', 'project', 'project-profit', 'clients', 'client', 'invoices', 'payments', 'expenses', 'cheques', 'cheque', 'cheque-summary', 'documents', 'employees', 'payroll-payments', 'dead-debts', 'reports-dashboard', 'management-inspect', 'management-audits', 'backup-runs', 'backup-change-state'].includes(
         String(query.queryKey[0]),
       ),
   });
