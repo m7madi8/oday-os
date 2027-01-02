@@ -115,13 +115,7 @@ final class BackupTieredRetention
         if (! str_starts_with($name, 'ODAY-Backup_')) {
             return;
         }
-        $localFile = rtrim((string) $settings->local_folder_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$name;
-        if (File::exists($localFile)) {
-            try {
-                File::delete($localFile);
-            } catch (\Throwable $e) {
-                Log::warning('oday.backup.local_delete_failed', ['message' => $e->getMessage()]);
-            }
-        }
+        // The API host must not delete files using a Windows path that belongs to another machine.
+        unset($settings, $name);
     }
 }

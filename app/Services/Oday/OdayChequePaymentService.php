@@ -90,12 +90,27 @@ class OdayChequePaymentService
         }
 
         if ($this->shouldCreatePayment($cheque)) {
+            $idempotencyKey = 'oday-cheque-'.$cheque->id;
+            $existing = Payment::query()
+                ->where('company_id', $cheque->company_id)
+                ->where('idempotency_key', $idempotencyKey)
+                ->first();
+            if ($existing) {
+                $cheque->payment_id = $existing->id;
+                $cheque->status = OdayCheque::STATUS_CLEARED;
+                $cheque->save();
+
+                return $cheque->fresh(['client', 'invoice', 'payment']);
+            }
+
             $payment = PaymentFactory::create(
                 $user->companyId(),
                 $user->id,
                 (int) $cheque->client_id,
             );
-            $saved = $this->payments->save($this->paymentPayload($cheque), $payment);
+            $payload = $this->paymentPayload($cheque);
+            $payload['idempotency_key'] = $idempotencyKey;
+            $saved = $this->payments->save($payload, $payment);
 
             if (! $saved || ! $saved->id) {
                 throw ValidationException::withMessages([

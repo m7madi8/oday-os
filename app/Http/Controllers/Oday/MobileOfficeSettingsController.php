@@ -40,26 +40,34 @@ class MobileOfficeSettingsController extends Controller
         }
 
         $companyId = (int) auth()->user()->companyId();
-        $updatedAt = (int) $request->input('updated_at', (int) round(microtime(true) * 1000));
-
         $existing = $store->getForCompany($companyId, self::ITEM_KEY);
-        if ($existing && $updatedAt < (int) $existing['updated_at']) {
+        $expected = $request->exists('expected_updated_at')
+            ? (int) $request->input('expected_updated_at')
+            : null;
+
+        if ($existing && $expected === null) {
             return response()->json([
                 'message' => 'conflict',
+                'code' => 'expected_updated_at_required',
                 'server_updated_at' => (int) $existing['updated_at'],
             ], 409);
         }
 
-        $row = $store->putForCompany($companyId, self::ITEM_KEY, $value, $updatedAt);
+        $row = $store->compareAndPut($companyId, self::ITEM_KEY, $value, $existing ? $expected : ($expected ?? 0));
         if (! $row) {
-            return response()->json(['message' => 'conflict'], 409);
+            $existing = $store->getForCompany($companyId, self::ITEM_KEY);
+
+            return response()->json([
+                'message' => 'conflict',
+                'server_updated_at' => (int) ($existing['updated_at'] ?? 0),
+            ], 409);
         }
 
         $decoded = json_decode($row['value'] ?? '', true);
 
         return response()->json([
             'settings' => is_array($decoded) ? $decoded : $settings,
-            'updated_at' => $row['updated_at'] ?? $updatedAt,
+            'updated_at' => $row['updated_at'],
         ]);
     }
 

@@ -17,6 +17,10 @@ class OdayDashboardStore
         $driver = (string) config('oday.dashboard.driver', 'mysql');
 
         if ($driver === 'mysql' && ! $this->mysqlTableExists()) {
+            if (app()->environment('production')) {
+                throw new \RuntimeException('oday_dashboard_items table is required in production.');
+            }
+
             return 'json';
         }
 
@@ -90,6 +94,96 @@ class OdayDashboardStore
         return $this->putJsonScoped($companyId, $itemKey, $value, $updatedAt);
     }
 
+    /**
+     * Compare-and-swap using the server revision. The server assigns the next timestamp.
+     *
+     * @return array{value: string, updated_at: int}|null
+     */
+    public function compareAndPut(int $companyId, string $itemKey, string $value, ?int $expectedUpdatedAt): ?array
+    {
+        if ($this->driver() === 'mysql') {
+            return DB::transaction(function () use ($companyId, $itemKey, $value, $expectedUpdatedAt) {
+                $row = OdayDashboardItem::query()
+                    ->where('company_id', $companyId)
+                    ->where('item_key', $itemKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                $current = $row ? (int) $row->updated_at_ms : 0;
+                if ($row && ($expectedUpdatedAt === null || $expectedUpdatedAt !== $current)) {
+                    return null;
+                }
+                if (! $row && $expectedUpdatedAt !== null && $expectedUpdatedAt !== 0) {
+                    return null;
+                }
+
+                $stamp = max((int) round(microtime(true) * 1000), $current + 1);
+                OdayDashboardItem::query()->updateOrCreate(
+                    ['company_id' => $companyId, 'item_key' => $itemKey],
+                    ['value' => $value, 'updated_at_ms' => $stamp]
+                );
+
+                return ['value' => $value, 'updated_at' => $stamp];
+            });
+        }
+
+        $existing = $this->getForCompany($companyId, $itemKey);
+        $current = (int) ($existing['updated_at'] ?? 0);
+        if ($existing && ($expectedUpdatedAt === null || $expectedUpdatedAt !== $current)) {
+            return null;
+        }
+        $stamp = max((int) round(microtime(true) * 1000), $current + 1);
+
+        return $this->putJsonScoped($companyId, $itemKey, $value, $stamp);
+    }
+
+    /**
+     * Locked read-modify-write. The mutator receives the current value and returns the next value.
+     *
+     * @param  callable(?string): string  $mutator
+     * @return array{value: string, updated_at: int}
+     */
+    public function mutateCompanyItem(int $companyId, string $itemKey, callable $mutator): array
+    {
+        if ($this->driver() === 'mysql') {
+            return DB::transaction(function () use ($companyId, $itemKey, $mutator) {
+                $row = OdayDashboardItem::query()
+                    ->where('company_id', $companyId)
+                    ->where('item_key', $itemKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                $currentValue = $row ? (string) $row->value : null;
+                $currentStamp = $row ? (int) $row->updated_at_ms : 0;
+                $nextValue = $mutator($currentValue);
+                $stamp = max((int) round(microtime(true) * 1000), $currentStamp + 1);
+
+                OdayDashboardItem::query()->updateOrCreate(
+                    ['company_id' => $companyId, 'item_key' => $itemKey],
+                    ['value' => $nextValue, 'updated_at_ms' => $stamp]
+                );
+
+                return ['value' => $nextValue, 'updated_at' => $stamp];
+            });
+        }
+
+        $pathResult = $this->mutateJson(function (array $items) use ($companyId, $itemKey, $mutator) {
+            $storageKey = $this->jsonStorageKey($companyId, $itemKey);
+            $currentValue = isset($items[$storageKey]['value']) ? (string) $items[$storageKey]['value'] : null;
+            $currentStamp = (int) ($items[$storageKey]['updated_at'] ?? 0);
+            $items[$storageKey] = [
+                'value' => $mutator($currentValue),
+                'updated_at' => max((int) round(microtime(true) * 1000), $currentStamp + 1),
+            ];
+
+            return $items;
+        });
+
+        $storageKey = $this->jsonStorageKey($companyId, $itemKey);
+
+        return $pathResult[$storageKey];
+    }
+
     /** @deprecated JSON-global read used only for migration/backup introspection */
     public function all(): array
     {
@@ -138,29 +232,30 @@ class OdayDashboardStore
     private function jsonItemsForCompany(int $companyId): array
     {
         $items = $this->readJsonFile();
-        $scopedOffice = 'office-settings:'.$companyId;
         $out = [];
+        $shareLegacy = \App\Models\Company::query()->count() === 1;
 
-        foreach ($items as $key => $row) {
+        foreach (['office-settings', 'quick-notes', 'dashboard-settings', 'dead-debts-v1'] as $itemKey) {
+            $scoped = $this->jsonStorageKey($companyId, $itemKey);
+            $row = $items[$scoped] ?? null;
+            if (! is_array($row) && $shareLegacy) {
+                $row = $items[$itemKey] ?? null;
+            }
             if (! is_array($row)) {
                 continue;
             }
-            if ($key === $scopedOffice) {
-                $out['office-settings'] = [
-                    'value' => (string) ($row['value'] ?? ''),
-                    'updated_at' => (int) ($row['updated_at'] ?? 0),
-                ];
-                continue;
-            }
-            if (in_array($key, ['quick-notes', 'dashboard-settings', 'dead-debts-v1'], true)) {
-                $out[$key] = [
-                    'value' => (string) ($row['value'] ?? ''),
-                    'updated_at' => (int) ($row['updated_at'] ?? 0),
-                ];
-            }
+            $out[$itemKey] = [
+                'value' => (string) ($row['value'] ?? ''),
+                'updated_at' => (int) ($row['updated_at'] ?? 0),
+            ];
         }
 
         return $out;
+    }
+
+    private function jsonStorageKey(int $companyId, string $itemKey): string
+    {
+        return $itemKey.':'.$companyId;
     }
 
     /**
@@ -168,7 +263,7 @@ class OdayDashboardStore
      */
     private function putJsonScoped(int $companyId, string $itemKey, string $value, int $updatedAt): ?array
     {
-        $storageKey = $itemKey === 'office-settings' ? 'office-settings:'.$companyId : $itemKey;
+        $storageKey = $this->jsonStorageKey($companyId, $itemKey);
 
         $data = $this->mutateJson(function (array $items) use ($storageKey, $value, $updatedAt) {
             $current = (int) ($items[$storageKey]['updated_at'] ?? 0);

@@ -110,7 +110,7 @@ class OdayBackupController extends Controller
             'local_enabled' => 'sometimes|boolean',
             'local_folder_path' => 'nullable|string|max:1024',
             'local_folder_label' => 'nullable|string|max:512',
-            'local_mode' => 'nullable|in:desktop,web',
+            'local_mode' => 'nullable|in:desktop',
             'frequency' => 'nullable|in:daily,weekly',
             'time_of_day' => 'nullable|regex:/^\d{2}:\d{2}$/',
             'weekday' => 'nullable|integer|min:1|max:7',

@@ -142,6 +142,7 @@ class Kernel extends HttpKernel
         'cors' => Cors::class,
         'oday.token' => OdayDashboardAuth::class,
         'oday.backup.superuser' => EnsureOdayBackupSuperUser::class,
+        'oday.idempotency' => \App\Http\Middleware\OdayIdempotency::class,
         'cron.secret' => \App\Http\Middleware\VerifyCronSecret::class,
         'guest' => RedirectIfAuthenticated::class,
         'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,

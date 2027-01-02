@@ -95,15 +95,7 @@ class MobileAuthController extends Controller
         $company = $companyUser->company;
         $user->setCompany($company);
 
-        $token = CompanyToken::query()
-            ->where('company_id', $company->id)
-            ->where('user_id', $user->id)
-            ->where('is_system', true)
-            ->first();
-
-        if (! $token) {
-            $token = (new CreateCompanyToken($company, $user, 'ODAY Mobile'))->handle();
-        }
+        $token = (new CreateCompanyToken($company, $user, 'oday-session:'.bin2hex(random_bytes(8))))->handle();
 
         if (! $token) {
             return response()->json(['message' => 'تعذر إصدار رمز الدخول'], 500);
@@ -140,9 +132,13 @@ class MobileAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        // Mobile logout is local: do not rotate company system tokens
-        // (that would sign out the web admin as well).
-        unset($request);
+        $presented = (string) $request->header('X-API-TOKEN', '');
+        if ($presented !== '') {
+            $token = CompanyToken::query()->where('token', $presented)->first();
+            if ($token && str_starts_with((string) $token->name, 'oday-session:')) {
+                $token->delete();
+            }
+        }
 
         return response()->json(['message' => 'تم تسجيل الخروج']);
     }

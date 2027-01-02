@@ -184,46 +184,11 @@ final class BackupEngine implements BackupRunner
             return;
         }
 
-        if (($settings->local_mode ?? 'web') === 'web' || ! $settings->local_folder_path) {
-            $run->local_status = 'pending_sync';
-            $run->local_error = null;
-            $run->save();
-
-            return;
-        }
-
-        $attempts = 0;
-        while ($attempts < 3) {
-            $attempts++;
-            $check = $this->paths->validate((string) $settings->local_folder_path, (int) $run->size_bytes + 1_000_000);
-            if (! $check['ok']) {
-                $run->local_status = 'failed';
-                $run->local_error = $check['message'] ?? 'local_path_invalid';
-                $run->save();
-
-                return;
-            }
-
-            $target = rtrim($check['path'], DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$run->file_name;
-            try {
-                File::copy($path, $target);
-                if (hash_file('sha256', $target) !== $run->checksum_sha256) {
-                    throw new \RuntimeException('local_checksum_mismatch');
-                }
-                $run->local_status = 'success';
-                $run->local_error = null;
-                $run->save();
-
-                return;
-            } catch (\Throwable $e) {
-                $run->local_error = $this->publicError($e);
-                $run->local_status = 'failed';
-                $run->save();
-                if ($attempts < 3) {
-                    usleep((int) (500000 * (2 ** ($attempts - 1))));
-                }
-            }
-        }
+        // Windows owns local filesystem writes. The server only stages the archive.
+        unset($path);
+        $run->local_status = 'pending_sync';
+        $run->local_error = null;
+        $run->save();
     }
 
     private function finalizeRun(OdayBackupRun $run, ?OdayBackupSetting $settings, ?array $smartPlan = null): void
@@ -287,16 +252,7 @@ final class BackupEngine implements BackupRunner
             if ($run->drive_status === 'success' && ! in_array($run->file_name, $driveKeep, true)) {
                 /* drive retention handled via API delete by pattern */
             }
-            if ($run->local_status === 'success' && $settings->local_folder_path && ! in_array($run->file_name, $localKeep, true)) {
-                $localFile = rtrim((string) $settings->local_folder_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$run->file_name;
-                if (File::exists($localFile) && $run->id !== $newestSuccess?->id) {
-                    try {
-                        File::delete($localFile);
-                    } catch (\Throwable $e) {
-                        Log::warning('oday.backup.local_delete_failed', ['message' => $e->getMessage()]);
-                    }
-                }
-            }
+            // Local Windows copies are retained and deleted only by the Windows client.
         }
 
         if ($settings->drive_enabled) {

@@ -9,8 +9,11 @@ use App\Http\Controllers\OdayDashboardController;
 use App\Http\Controllers\Oday\MobileAiController;
 use App\Http\Controllers\Oday\MobileAuthController;
 use App\Http\Controllers\Oday\MobileChequeController;
+use App\Http\Controllers\Oday\MobileDeadDebtController;
 use App\Http\Controllers\Oday\MobileDocumentController;
 use App\Http\Controllers\Oday\MobileOfficeSettingsController;
+use App\Http\Controllers\Oday\MobileProjectProfitController;
+use App\Http\Controllers\Oday\MobileRevisionController;
 use App\Http\Controllers\Oday\MobileMarketRatesController;
 use App\Http\Controllers\Oday\MobileOverviewController;
 use Illuminate\Support\Facades\DB;
@@ -51,9 +54,10 @@ Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:login', 'email_db
     Route::post('login', [MobileAuthController::class, 'login']);
 });
 
-Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:api', 'token_auth', 'locale'])->group(function () {
+Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:api', 'token_auth', 'oday.idempotency', 'locale'])->group(function () {
     Route::post('logout', [MobileAuthController::class, 'logout']);
     Route::get('session', [MobileAuthController::class, 'session']);
+    Route::get('revision', [MobileRevisionController::class, 'show']);
     Route::get('overview', [MobileOverviewController::class, 'show']);
     Route::get('market-rates', [MobileMarketRatesController::class, 'show']);
     Route::post('market-rates/refresh', [MobileMarketRatesController::class, 'refresh'])
@@ -73,4 +77,11 @@ Route::prefix('api/oday/mobile')->middleware(['api', 'throttle:api', 'token_auth
     Route::delete('cheques/{cheque}', [MobileChequeController::class, 'destroy']);
 
     Route::put('documents/{document}/assign-project', [MobileDocumentController::class, 'assignProject']);
+
+    Route::get('dead-debts', [MobileDeadDebtController::class, 'index']);
+    Route::post('dead-debts', [MobileDeadDebtController::class, 'store']);
+    Route::post('dead-debts/import-missing', [MobileDeadDebtController::class, 'importMissing']);
+    Route::put('dead-debts/{deadDebt}', [MobileDeadDebtController::class, 'update']);
+    Route::delete('dead-debts/{deadDebt}', [MobileDeadDebtController::class, 'destroy']);
+    Route::get('projects/{project}/profit', [MobileProjectProfitController::class, 'show']);
 });

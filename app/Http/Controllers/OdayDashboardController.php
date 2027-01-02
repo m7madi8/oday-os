@@ -62,18 +62,28 @@ class OdayDashboardController extends Controller
             return response()->json(['message' => 'not found'], 404);
         }
 
-        $companyId = (int) auth()->user()->companyId();
-        $updatedAt = (int) $request->input('updated_at', (int) round(microtime(true) * 1000));
+        if ($key === 'dead-debts-v1') {
+            return response()->json([
+                'message' => 'استخدم عمليات السجل الذرية للديون الميتة',
+                'code' => 'use_record_api',
+            ], 409);
+        }
 
+        $companyId = (int) auth()->user()->companyId();
         $existing = $store->getForCompany($companyId, $key);
-        if ($existing && $updatedAt < (int) $existing['updated_at']) {
+        $expected = $request->exists('expected_updated_at')
+            ? (int) $request->input('expected_updated_at')
+            : null;
+
+        if ($existing && $expected === null) {
             return response()->json([
                 'message' => 'conflict',
+                'code' => 'expected_updated_at_required',
                 'server_updated_at' => (int) $existing['updated_at'],
             ], 409);
         }
 
-        $row = $store->putForCompany($companyId, $key, $value, $updatedAt);
+        $row = $store->compareAndPut($companyId, $key, $value, $existing ? $expected : ($expected ?? 0));
         if (! $row) {
             $existing = $store->getForCompany($companyId, $key);
 
