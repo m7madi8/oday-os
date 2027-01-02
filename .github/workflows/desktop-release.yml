@@ -3,7 +3,8 @@ name: Desktop release (Windows)
 on:
   push:
     tags:
-      - 'v*'
+      - 'desktop-v*'
+      - 'v1.0.*'
 
 permissions:
   contents: write
@@ -29,7 +30,9 @@ jobs:
       - name: Sync package version from tag
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          REF="${GITHUB_REF_NAME}"
+          VERSION="${REF#desktop-v}"
+          VERSION="${VERSION#v}"
           npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Install dependencies

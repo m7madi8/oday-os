@@ -1,7 +1,9 @@
 const WIN_EXE = /^ODAY-OS-Setup\.exe$/i;
+const WIN_YML = /^latest\.yml$/i;
 const ANDROID_APK = /\.apk$/i;
 const ANDROID_VERSION_IN_NAME = /ODAY-OS-(\d+\.\d+\.\d+)/i;
 const ANDROID_VC_IN_NAME = /-vc(\d+)(?:-|\.)/i;
+const DESKTOP_TAG = /^(desktop-v|v)\d+\.\d+\.\d+/i;
 
 /**
  * @param {string} tag
@@ -9,6 +11,7 @@ const ANDROID_VC_IN_NAME = /-vc(\d+)(?:-|\.)/i;
  */
 export function versionFromTag(tag) {
   const raw = String(tag || '').trim();
+  if (raw.startsWith('desktop-v')) return raw.slice('desktop-v'.length);
   return raw.startsWith('v') ? raw.slice(1) : raw;
 }
 
@@ -21,6 +24,15 @@ export function androidVersionFromAsset(fileName, tag) {
   const match = String(fileName || '').match(ANDROID_VERSION_IN_NAME);
   if (match?.[1]) return match[1];
   return versionFromTag(tag);
+}
+
+function compareSemver(left, right) {
+  const a = String(left || '0').split('.').map((part) => parseInt(part, 10) || 0);
+  const b = String(right || '0').split('.').map((part) => parseInt(part, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+  }
+  return 0;
 }
 
 /**
@@ -38,22 +50,39 @@ export function parseGithubReleases(releases) {
 
   for (const release of stable) {
     const assets = release.assets || [];
+    const exe = assets.find((a) => WIN_EXE.test(a.name) && a.state === 'uploaded');
+    if (!exe?.browser_download_url) continue;
+    const hasUpdater = assets.some((a) => WIN_YML.test(a.name) && a.state === 'uploaded');
+    const version = versionFromTag(release.tag_name);
+    const candidate = {
+      version,
+      tag: release.tag_name,
+      fileName: exe.name,
+      downloadUrl: exe.browser_download_url,
+      sizeBytes: exe.size,
+      architecture: 'x64',
+      publishedAt: release.published_at || release.created_at,
+      releasePageUrl: release.html_url,
+      hasUpdater,
+      desktopTag: DESKTOP_TAG.test(release.tag_name),
+    };
     if (!windows) {
-      const exe = assets.find((a) => WIN_EXE.test(a.name) && a.state === 'uploaded');
-      if (exe?.browser_download_url) {
-        windows = {
-          version: versionFromTag(release.tag_name),
-          tag: release.tag_name,
-          fileName: exe.name,
-          downloadUrl: exe.browser_download_url,
-          sizeBytes: exe.size,
-          architecture: 'x64',
-          publishedAt: release.published_at || release.created_at,
-          releasePageUrl: release.html_url,
-        };
-      }
+      windows = candidate;
+      continue;
     }
-    if (windows) break;
+    const versionDelta = compareSemver(candidate.version, windows.version);
+    if (versionDelta > 0) {
+      windows = candidate;
+      continue;
+    }
+    if (versionDelta === 0 && candidate.hasUpdater && !windows.hasUpdater) {
+      windows = candidate;
+    }
+  }
+
+  if (windows) {
+    delete windows.hasUpdater;
+    delete windows.desktopTag;
   }
 
   for (const release of forAndroid) {
@@ -61,26 +90,37 @@ export function parseGithubReleases(releases) {
     const apk = assets.find(
       (a) => ANDROID_APK.test(a.name) && a.state === 'uploaded' && !/debug/i.test(a.name),
     );
-    if (apk?.browser_download_url) {
-      const vcMatch = apk.name.match(ANDROID_VC_IN_NAME);
-      const body = release.body || '';
-      const bodyVc = body.match(/"versionCode"\s*:\s*(\d+)/);
-      const versionCode = vcMatch?.[1]
-        ? parseInt(vcMatch[1], 10)
-        : bodyVc?.[1]
-          ? parseInt(bodyVc[1], 10)
-          : undefined;
-      android = {
-        version: androidVersionFromAsset(apk.name, release.tag_name),
-        versionCode,
-        tag: release.tag_name,
-        fileName: apk.name,
-        downloadUrl: apk.browser_download_url,
-        sizeBytes: apk.size,
-        publishedAt: release.published_at || release.created_at,
-        releasePageUrl: release.html_url,
-      };
-      break;
+    if (!apk?.browser_download_url) continue;
+    const vcMatch = apk.name.match(ANDROID_VC_IN_NAME);
+    const body = release.body || '';
+    const bodyVc = body.match(/"versionCode"\s*:\s*(\d+)/);
+    const versionCode = vcMatch?.[1]
+      ? parseInt(vcMatch[1], 10)
+      : bodyVc?.[1]
+        ? parseInt(bodyVc[1], 10)
+        : undefined;
+    const candidate = {
+      version: androidVersionFromAsset(apk.name, release.tag_name),
+      versionCode,
+      tag: release.tag_name,
+      fileName: apk.name,
+      downloadUrl: apk.browser_download_url,
+      sizeBytes: apk.size,
+      publishedAt: release.published_at || release.created_at,
+      releasePageUrl: release.html_url,
+    };
+    if (!android) {
+      android = candidate;
+      continue;
+    }
+    const currentCode = Number(android.versionCode) || 0;
+    const nextCode = Number(candidate.versionCode) || 0;
+    if (nextCode > currentCode) {
+      android = candidate;
+      continue;
+    }
+    if (nextCode === currentCode && compareSemver(candidate.version, android.version) > 0) {
+      android = candidate;
     }
   }
 

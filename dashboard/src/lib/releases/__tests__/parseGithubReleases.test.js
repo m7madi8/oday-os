@@ -119,4 +119,67 @@ describe('parseGithubReleases', () => {
     ]);
     expect(manifest.android).toBeNull();
   });
+
+  it('selects the highest Windows semver and Android versionCode instead of list order', () => {
+    const manifest = parseGithubReleases([
+      {
+        tag_name: 'v1.0.7',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://example.com/v1.0.7',
+        assets: [
+          {
+            name: 'ODAY-OS-Setup.exe',
+            browser_download_url: 'https://example.com/old.exe',
+            size: 10,
+            state: 'uploaded',
+          },
+        ],
+      },
+      {
+        tag_name: 'v1.2.0',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://example.com/v1.2.0',
+        assets: [
+          {
+            name: 'ODAY-OS-Setup.exe',
+            browser_download_url: 'https://example.com/win-120.exe',
+            size: 20,
+            state: 'uploaded',
+          },
+          {
+            name: 'latest.yml',
+            browser_download_url: 'https://example.com/latest.yml',
+            size: 2,
+            state: 'uploaded',
+          },
+          {
+            name: 'ODAY-OS-1.2.0-vc4-production.apk',
+            browser_download_url: 'https://example.com/app-120.apk',
+            size: 30,
+            state: 'uploaded',
+          },
+        ],
+      },
+      {
+        tag_name: 'v1.1.0',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://example.com/v1.1.0',
+        assets: [
+          {
+            name: 'ODAY-OS-1.1.0-vc3-production.apk',
+            browser_download_url: 'https://example.com/app-110.apk',
+            size: 25,
+            state: 'uploaded',
+          },
+        ],
+      },
+    ]);
+    expect(manifest.windows?.version).toBe('1.2.0');
+    expect(manifest.windows?.downloadUrl).toContain('win-120.exe');
+    expect(manifest.android?.versionCode).toBe(4);
+    expect(manifest.android?.fileName).toContain('1.2.0');
+  });
 });
