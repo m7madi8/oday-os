@@ -2,7 +2,7 @@
 
 Date: 2027-01-02  
 Branch: `stabilize/production-integrity-20270102`  
-HEAD at report time: `00234e05673cb95baf8983814b19deeff1a52020`  
+HEAD at report time: `b37dad5549d64e354144cc99e6a3a5f9588b474e`  
 Base: `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7`
 
 This report reviews the 28-section stabilization assignment against the current working tree. Passing PHPUnit is not treated as proof that every requirement is complete.
@@ -52,7 +52,7 @@ Production remains **NOT READY** because Railway is still `90cd46b`, Vercel is s
 | Surface | Observed value | Evidence |
 |---|---|---|
 | Local branch | `stabilize/production-integrity-20270102` | `git branch --show-current` |
-| Local HEAD commit | `00234e05673cb95baf8983814b19deeff1a52020` | `git rev-parse HEAD` |
+| Local HEAD commit | `b37dad5549d64e354144cc99e6a3a5f9588b474e` | `git rev-parse HEAD` |
 | GitHub / local `main` | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `git rev-parse main` |
 | Historical audit commit | `2c9ccf7` | assignment baseline |
 | Vercel production UI | `2c9ccf7ab8c03e36d92be886c30bc1cff305dcc7` | `oday-ui-build-id` |
@@ -87,7 +87,7 @@ Unrelated pre-existing dirty files were left untouched:
 - deleted `tests/Unit/Oday/BackupServerStagingTest.php`
 - untracked health dumps, Railway/QA helper scripts, and older untracked docs
 
-The remaining P0 fixes from this review are committed as `00234e0`. This report file is added after that commit.
+The remaining P0 fixes from this review are committed as `00234e0`. This report is committed as `b37dad5`.
 
 ### Commits already on the branch
 
@@ -98,6 +98,7 @@ The remaining P0 fixes from this review are committed as `00234e0`. This report 
 5. `3e62b1a` test(docs): record stabilization evidence and remaining production blockers
 6. `0e5168e` docs(audit): list stabilization commit hashes in the acceptance report
 7. `00234e0` fix(integrity): close remaining management, invoice, expense, and Windows backup gaps
+8. `b37dad5` docs(audit): record final stabilization acceptance evidence and remaining blockers
 
 ### New migration
 
