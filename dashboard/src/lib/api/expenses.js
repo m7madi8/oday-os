@@ -1,3 +1,4 @@
+import { withRecordVersion } from './recordVersion';
 import { api } from './client';
 
 export function listExpenses(params = {}) {
@@ -21,6 +22,6 @@ export function createExpense(body, idempotencyKey) {
   });
 }
 
-export function updateExpense(id, body) {
-  return api(`/api/v1/expenses/${id}`, { method: 'PUT', body });
+export function updateExpense(id, body, version) {
+  return api(`/api/v1/expenses/${id}`, { method: 'PUT', body: withRecordVersion(body, version) });
 }

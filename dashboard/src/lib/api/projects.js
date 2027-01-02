@@ -1,3 +1,4 @@
+import { withRecordVersion } from './recordVersion';
 import { api } from './client';
 
 export function listProjects(params = {}) {
@@ -22,6 +23,6 @@ export function createProject(body) {
   return api('/api/v1/projects', { method: 'POST', body });
 }
 
-export function updateProject(id, body) {
-  return api(`/api/v1/projects/${id}`, { method: 'PUT', body });
+export function updateProject(id, body, version) {
+  return api(`/api/v1/projects/${id}`, { method: 'PUT', body: withRecordVersion(body, version) });
 }

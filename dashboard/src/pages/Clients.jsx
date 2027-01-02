@@ -14,6 +14,7 @@ import { listProjects } from '../lib/api/projects';
 import { invalidateFinance, keys } from '../lib/query';
 import { C, FONT_HEAD, MONTHS, YEARS, money } from '../theme';
 import { canUser } from '../lib/permissions';
+import { editPrimaryContact } from '../lib/api/recordVersion';
 import { primaryContact } from '../lib/labels';
 import { useAuth } from '../lib/auth/AuthProvider';
 import { Sheet } from '../components/ui/Sheet';
@@ -98,10 +99,12 @@ export function Clients({
 
   const mutation = useMutation({
     mutationFn: () => {
-      const contacts = [{ first_name: name, email, phone, send_email: false }];
-      if (editing?.contacts?.[0]?.id) contacts[0].id = editing.contacts[0].id;
+      const fields = { first_name: name, email, phone };
+      const contacts = editing
+        ? editPrimaryContact(editing.contacts, primaryContact(editing)?.id, fields)
+        : [{ ...fields, send_email: false }];
       return editing
-        ? updateClient(editing.id, { name, contacts })
+        ? updateClient(editing.id, { name, contacts }, editing.oday_record_version)
         : createClient({ name, contacts });
     },
     onSuccess: async () => {

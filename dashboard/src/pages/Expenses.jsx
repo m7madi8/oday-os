@@ -94,7 +94,7 @@ export function Expenses({ hidden, expenseCategories = [] }) {
         project_id: projectId || undefined,
         expense_category_id: expenseCategoryId,
       };
-      if (editing) return updateExpense(editing.id, payload);
+      if (editing) return updateExpense(editing.id, payload, editing.oday_record_version);
       if (!createKey.current) {
         createKey.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`;
       }

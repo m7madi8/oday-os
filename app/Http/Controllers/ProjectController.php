@@ -276,6 +276,12 @@ class ProjectController extends BaseController
      */
     public function update(UpdateProjectRequest $request, Project $project)
     {
+        return \App\Services\Oday\VersionedRecord::update($request, $project,
+            fn (Project $fresh) => $this->performUpdate($request, $fresh));
+    }
+
+    private function performUpdate(UpdateProjectRequest $request, Project $project)
+    {
         if ($request->entityIsDeleted($project)) {
             return $request->disallowUpdate();
         }

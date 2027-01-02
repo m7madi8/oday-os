@@ -74,4 +74,28 @@ class ClientProjectApiTest extends TestCase
         $list->assertOk();
         $this->assertGreaterThanOrEqual(1, count($list->json('data')));
     }
+
+    public function test_project_edit_rejects_stale_content_even_with_same_timestamp(): void
+    {
+        $created = $this->withHeaders($this->headers())->postJson('/api/v1/projects', [
+            'name' => 'Concurrent QA Project',
+            'client_id' => $this->client->hashed_id,
+            'budgeted_hours' => 10,
+        ])->assertOk();
+        $id = $created->json('data.id');
+        $version = $created->json('data.oday_record_version');
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $version);
+        $saved = $this->withHeaders($this->headers())->putJson("/api/v1/projects/{$id}", [
+            'name' => 'First device',
+            'expected_record_version' => $version,
+        ])->assertOk();
+        $this->assertNotSame($version, $saved->json('data.oday_record_version'));
+
+        $this->withHeaders($this->headers())->putJson("/api/v1/projects/{$id}", [
+            'name' => 'Stale second device',
+            'expected_record_version' => $version,
+        ])->assertStatus(409)->assertJsonPath('code', 'record_version_conflict');
+        $this->withHeaders($this->headers())->getJson("/api/v1/projects/{$id}")
+            ->assertOk()->assertJsonPath('data.name', 'First device');
+    }
 }

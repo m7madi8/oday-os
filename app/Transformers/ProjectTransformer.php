@@ -132,6 +132,7 @@ class ProjectTransformer extends EntityTransformer
             'number' => $project->number ?: '',
             'created_at' => (int) $project->created_at,
             'updated_at' => (int) $project->updated_at,
+            'oday_record_version' => \App\Services\Oday\VersionedRecord::version($project),
             'archived_at' => (int) $project->deleted_at,
             'is_deleted' => (bool) $project->is_deleted,
             'task_rate' => (float) $project->task_rate,

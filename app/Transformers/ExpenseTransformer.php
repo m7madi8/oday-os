@@ -153,6 +153,7 @@ class ExpenseTransformer extends EntityTransformer
             'custom_value3' => $expense->custom_value3 ?: '',
             'custom_value4' => $expense->custom_value4 ?: '',
             'updated_at' => (int) $expense->updated_at,
+            'oday_record_version' => \App\Services\Oday\VersionedRecord::version($expense),
             'archived_at' => (int) $expense->deleted_at,
             'created_at' => (int) $expense->created_at,
             'project_id' => $this->encodePrimaryKey($expense->project_id),

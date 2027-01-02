@@ -170,6 +170,7 @@ class ClientTransformer extends EntityTransformer
             'vat_number' => $client->vat_number ?: '',
             'id_number' => $client->id_number ?: '',
             'updated_at' => (int) $client->updated_at,
+            'oday_record_version' => \App\Services\Oday\VersionedRecord::version($client),
             'archived_at' => (int) $client->deleted_at,
             'created_at' => (int) $client->created_at,
             'display_name' => $client->present()->name(),

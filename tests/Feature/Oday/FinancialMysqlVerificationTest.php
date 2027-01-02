@@ -175,6 +175,44 @@ class FinancialMysqlVerificationTest extends TestCase
             ->assertJsonPath('data.income', null);
     }
 
+    public function test_project_profit_and_office_report_share_exact_invoice_allocations(): void
+    {
+        $jod = (int) DB::table('currencies')->where('code', 'JOD')->value('id');
+        $usd = (int) DB::table('currencies')->where('code', 'USD')->value('id');
+        $project = $this->withHeaders($this->apiHeaders())->postJson('/api/v1/projects', [
+            'client_id' => $this->client->hashed_id,
+            'name' => 'Exact project profit',
+        ])->assertOk();
+        $pid = $this->decodePrimaryKey($project->json('data.id'));
+
+        DB::table('payments')->insert($this->paymentRow($jod, '1.234', '2026-03-15', Payment::STATUS_COMPLETED) + ['project_id' => $pid]);
+        $paymentId = DB::table('payments')->insertGetId($this->paymentRow($jod, '5.678901', '2026-03-16', Payment::STATUS_PARTIALLY_REFUNDED, '0.000001'));
+        $invoiceId = DB::table('invoices')->insertGetId([
+            'client_id' => $this->client->id, 'user_id' => $this->user->id,
+            'company_id' => $this->company->id, 'status_id' => Invoice::STATUS_PARTIAL,
+            'amount' => '10', 'balance' => '5', 'project_id' => $pid, 'date' => '2026-03-01',
+            'number' => 'PROFIT-'.uniqid(), 'is_deleted' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('paymentables')->insert([
+            'payment_id' => $paymentId, 'paymentable_id' => $invoiceId,
+            'paymentable_type' => 'invoices', 'amount' => '2.345678', 'refunded' => '0.000001',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('payments')->insert($this->paymentRow($usd, '9.00', '2026-03-15', Payment::STATUS_COMPLETED) + ['project_id' => $pid]);
+        DB::table('payments')->insert($this->paymentRow($usd, '999', '2026-03-15', Payment::STATUS_CANCELLED) + ['project_id' => $pid]);
+
+        $summary = app(\App\Services\Oday\ProjectProfitService::class)->summarize($this->company->id, $pid, 2026);
+        $rows = collect($summary['currencies'])->keyBy('currency_code');
+        $this->assertSame('3.579677', $rows['JOD']['profit']);
+        $this->assertSame('9.00', $rows['USD']['profit']);
+
+        $report = app(OdayOfficeReportService::class)->summarize($this->company->id, 2026, null);
+        $row = collect($report['projectProfitRows'])->firstWhere('id', $pid);
+        $this->assertStringContainsString('3.579677 JOD', $row['profitLabel']);
+        $this->assertStringContainsString('9.00 USD', $row['profitLabel']);
+        $this->assertNull($row['profit']);
+    }
+
     public function test_open_receivables_are_not_summed_across_currencies(): void
     {
         $ils = (int) DB::table('currencies')->where('code', 'ILS')->value('id');

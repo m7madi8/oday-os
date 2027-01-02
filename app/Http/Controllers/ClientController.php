@@ -153,6 +153,12 @@ class ClientController extends BaseController
      */
     public function update(UpdateClientRequest $request, Client $client)
     {
+        return \App\Services\Oday\VersionedRecord::update($request, $client,
+            fn (Client $fresh) => $this->performUpdate($request, $fresh));
+    }
+
+    private function performUpdate(UpdateClientRequest $request, Client $client)
+    {
         if ($request->entityIsDeleted($client)) {
             return $request->disallowUpdate();
         }

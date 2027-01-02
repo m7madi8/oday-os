@@ -270,6 +270,12 @@ class ExpenseController extends BaseController
      */
     public function update(UpdateExpenseRequest $request, Expense $expense)
     {
+        return \App\Services\Oday\VersionedRecord::update($request, $expense,
+            fn (Expense $fresh) => $this->performUpdate($request, $fresh));
+    }
+
+    private function performUpdate(UpdateExpenseRequest $request, Expense $expense)
+    {
         if ($request->entityIsDeleted($expense)) {
             return $request->disallowUpdate();
         }

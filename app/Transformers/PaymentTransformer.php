@@ -115,6 +115,7 @@ class PaymentTransformer extends EntityTransformer
             'is_manual' => (bool) $payment->is_manual,
             'created_at' => (int) $payment->created_at,
             'updated_at' => (int) $payment->updated_at,
+            'oday_record_version' => \App\Services\Oday\VersionedRecord::version($payment),
             'archived_at' => (int) $payment->deleted_at,
             'is_deleted' => (bool) $payment->is_deleted,
             'type_id' => (string) $payment->type_id ?: '',

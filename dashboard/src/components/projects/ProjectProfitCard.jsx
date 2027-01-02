@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
 import { keys } from '../../lib/query';
-import { C, FONT_HEAD, RADIUS, money } from '../../theme';
+import { C, FONT_HEAD, RADIUS } from '../../theme';
+import { formatProjectMoney } from '../../lib/projects/formatProjectMoney';
 import { LoadingBlock } from '../ui/Actions';
 
 function fetchProjectProfit(projectId, year) {
@@ -75,11 +76,11 @@ export function ProjectProfitCard({ projectId, hidden, year }) {
             <div className="grid grid-cols-3 gap-3 text-sm">
               <div>
                 <span style={{ color: C.inkSoft }}>دخل</span>
-                <p className="os-num font-semibold" style={{ color: C.ink }}>{money(Number(row.income), hidden)}</p>
+                <p className="os-num font-semibold" style={{ color: C.ink }}>{formatProjectMoney(row.income, row.currency_code, hidden)}</p>
               </div>
               <div>
                 <span style={{ color: C.inkSoft }}>مصاريف</span>
-                <p className="os-num font-semibold" style={{ color: C.ink }}>{money(Number(row.expenses), hidden)}</p>
+                <p className="os-num font-semibold" style={{ color: C.ink }}>{formatProjectMoney(row.expenses, row.currency_code, hidden)}</p>
               </div>
               <div>
                 <span style={{ color: C.inkSoft }}>صافي</span>
@@ -87,7 +88,7 @@ export function ProjectProfitCard({ projectId, hidden, year }) {
                   className="os-num font-semibold"
                   style={{ color: Number(row.profit) < 0 ? C.burgundy : C.emerald }}
                 >
-                  {money(Number(row.profit), hidden)}
+                  {formatProjectMoney(row.profit, row.currency_code, hidden)}
                 </p>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { withRecordVersion } from './recordVersion';
 import { api, apiBlob } from './client';
 
 export function listInvoices(params = {}) {
@@ -28,8 +29,8 @@ export function createInvoice(body, idempotencyKey) {
   });
 }
 
-export function updateInvoice(id, body) {
-  return api(`/api/v1/invoices/${id}`, { method: 'PUT', body });
+export function updateInvoice(id, body, version) {
+  return api(`/api/v1/invoices/${id}`, { method: 'PUT', body: withRecordVersion(body, version) });
 }
 
 export function downloadInvoicePdf(id) {

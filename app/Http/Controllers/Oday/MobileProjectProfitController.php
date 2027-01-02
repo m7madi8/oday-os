@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Oday;
 
 use App\Http\Controllers\Controller;
+use App\Models\Project;
 use App\Services\Oday\ProjectProfitService;
 use App\Utils\Traits\MakesHash;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,11 @@ class MobileProjectProfitController extends Controller
             return response()->json(['message' => 'سنة غير صالحة'], 422);
         }
 
-        $summary = $profit->summarize((int) auth()->user()->companyId(), $projectId, $year);
+        $user = auth()->user();
+        $record = Project::query()->where('company_id', $user->companyId())->whereKey($projectId)->firstOrFail();
+        abort_unless($user->can('view', $record) && ($user->isSuperUser() || $user->hasPermission('view_reports')), 403);
+
+        $summary = $profit->summarize((int) $user->companyId(), $projectId, $year);
         if ($summary === null) {
             return response()->json(['message' => 'المشروع غير موجود'], 404);
         }

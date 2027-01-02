@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Download, FileText, Pencil, Plus } from 'lucide-react';
 import { getProject, listProjects, updateProject } from '../lib/api/projects';
@@ -47,6 +47,7 @@ export function ProjectDetail({ projectId, hidden, year, projectServices = [], o
   const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [editVersion, setEditVersion] = useState('');
   const [editName, setEditName] = useState('');
   const [editAmount, setEditAmount] = useState('');
   const [editDue, setEditDue] = useState('');
@@ -84,15 +85,18 @@ export function ProjectDetail({ projectId, hidden, year, projectServices = [], o
   const canUpload = canUser(session?.user, 'create_client') || canUser(session?.user, 'edit_client');
   const canEdit = canUser(session?.user, 'edit_project');
 
-  useEffect(() => {
-    if (!data || !editOpen) return;
+  function openEdit() {
+    if (!data) return;
+    // Polling refreshes the visible details, not the user's unsaved form.
+    setEditVersion(data.oday_record_version || '');
     setEditName(data.name || '');
     setEditAmount(String(data.budgeted_amount ?? ''));
     setEditDue(String(data.due_date || '').slice(0, 10));
     const type = String(data.custom_value1 || '').trim();
     setEditType(type || configuredServiceNames[0] || '');
     setEditStatus(resolveProjectStatus(data));
-  }, [data, editOpen, configuredServiceNames]);
+    setEditOpen(true);
+  }
 
   const editMutation = useMutation({
     mutationFn: () => updateProject(projectId, {
@@ -101,7 +105,7 @@ export function ProjectDetail({ projectId, hidden, year, projectServices = [], o
       due_date: editDue || undefined,
       custom_value1: editType || undefined,
       custom_value2: projectStatusStorageValue(editStatus) || undefined,
-    }),
+    }, editVersion),
     onSuccess: async () => {
       await invalidateFinance();
       await queryClient.invalidateQueries({ queryKey: keys.project(projectId) });
@@ -152,7 +156,7 @@ export function ProjectDetail({ projectId, hidden, year, projectServices = [], o
             </h2>
             <div className="flex items-center gap-2">
               {canEdit ? (
-                <GhostButton type="button" onClick={() => setEditOpen(true)}>
+                <GhostButton type="button" onClick={openEdit}>
                   <Pencil size={15} />
                   تعديل
                 </GhostButton>
@@ -161,7 +165,7 @@ export function ProjectDetail({ projectId, hidden, year, projectServices = [], o
                 <RecordActionsMenu
                   entity="project"
                   record={data}
-                  onEdit={() => setEditOpen(true)}
+                  onEdit={openEdit}
                 />
               ) : null}
             </div>

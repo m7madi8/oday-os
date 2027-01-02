@@ -1,0 +1,82 @@
+name: ODAY isolated stabilization QA
+
+on:
+  push:
+    branches: ['stabilize/production-integrity-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: qa_root_local_only
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: oday_qa_audit
+        ports: ['3309:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1:8017
+      MULTI_DB_ENABLED: 'false'
+      REQUIRE_HTTPS: 'false'
+      ODAY_QA_AUDIT: '1'
+      DB_CONNECTION: db-ninja-03
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3309'
+      DB_DATABASE: oday_qa_audit
+      DB_USERNAME: root
+      DB_PASSWORD: qa_root_local_only
+      DB_HOST3: 127.0.0.1
+      DB_PORT3: '3309'
+      DB_DATABASE3: oday_qa_audit
+      DB_USERNAME3: root
+      DB_PASSWORD3: qa_root_local_only
+      CACHE_DRIVER: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      SCOUT_DRIVER: 'null'
+      SENTRY_SAMPLE_RATE: '0'
+      SENTRY_TRACES_SAMPLE_RATE: '0'
+      SENTRY_PROFILES_SAMPLE_RATE: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26
+        with:
+          php-version: '8.3'
+          extensions: bcmath, curl, dom, gd, intl, mbstring, pdo_mysql, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - name: Prepare synthetic application and dependencies
+        run: |
+          mkdir -p storage/framework/{cache,sessions,views} bootstrap/cache
+          cp .env.example .env
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          echo "APP_KEY=$APP_KEY" >> "$GITHUB_ENV"
+          composer install --no-interaction --prefer-dist --no-scripts
+          php artisan package:discover --ansi
+      - name: Initialize the disposable MySQL service
+        env:
+          QA_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          test "$DB_DATABASE" = oday_qa_audit && test "$DB_PORT" = 3309
+          sed '/999999\\- enable the sandbox mode/d' database/schema/db-ninja-03-schema.sql |
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$QA_MYSQL_CONTAINER" mysql -uroot oday_qa_audit
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --force --no-interaction
+      - name: Verify the isolated QA target and high-risk changes
+        run: |
+          php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --filter 'QaAuditIsolationTest|ExpenseIdempotencyTest|ClientProjectApiTest|FinancialMysqlVerificationTest' --testdox
+      - name: Full isolated QA
+        run: php -d memory_limit=512M vendor/bin/phpunit -c phpunit.qa-isolated.xml --testdox

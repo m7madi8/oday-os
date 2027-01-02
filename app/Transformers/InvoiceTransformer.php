@@ -145,6 +145,7 @@ class InvoiceTransformer extends EntityTransformer
             'recurring_id' => (string) $this->encodePrimaryKey($invoice->recurring_id),
             'created_at' => (int) $invoice->created_at,
             'updated_at' => (int) $invoice->updated_at,
+            'oday_record_version' => \App\Services\Oday\VersionedRecord::version($invoice),
             'archived_at' => (int) $invoice->deleted_at,
             'is_deleted' => (bool) $invoice->is_deleted,
             'number' => $invoice->number ?: '',

@@ -96,7 +96,7 @@ export function Invoices({ hidden }) {
             product_key: current.product_key || notes,
           }],
           public_notes: notes,
-        });
+        }, editing.oday_record_version);
       }
       const line_items = [{ quantity: 1, cost: costAmount, notes, product_key: notes }];
       if (!createKey.current) {

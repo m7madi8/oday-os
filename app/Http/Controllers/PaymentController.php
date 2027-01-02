@@ -382,6 +382,12 @@ class PaymentController extends BaseController
      */
     public function update(UpdatePaymentRequest $request, Payment $payment)
     {
+        return \App\Services\Oday\VersionedRecord::update($request, $payment,
+            fn (Payment $fresh) => $this->performUpdate($request, $fresh));
+    }
+
+    private function performUpdate(UpdatePaymentRequest $request, Payment $payment)
+    {
         /** @var \App\Models\User $user */
         $user = auth()->user();
 

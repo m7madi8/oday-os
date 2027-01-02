@@ -4,6 +4,7 @@ namespace App\Services\Oday\Reports;
 
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Services\Oday\ProjectProfitService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -409,51 +410,35 @@ class OdayOfficeReportService
      */
     private function projectRows(int $companyId, string $start, string $end): array
     {
-        $payments = $this->groupedByProject('payments', $companyId, 'date', $start, $end);
-        $expenses = $this->groupedByProject('expenses', $companyId, 'expense_date', $start, $end);
-        $ids = array_unique(array_merge(array_keys($payments), array_keys($expenses)));
-        if ($ids === []) {
+        $bucketsByProject = app(ProjectProfitService::class)->groupedForCompany($companyId, $start, $end);
+        if ($bucketsByProject === []) {
             return [];
         }
 
-        $projects = DB::table('projects')->whereIn('id', $ids)->get(['id', 'name', 'custom_value1'])->keyBy('id');
+        $projects = DB::table('projects')->where('company_id', $companyId)
+            ->whereIn('id', array_keys($bucketsByProject))->get(['id', 'name', 'custom_value1'])->keyBy('id');
         $rows = [];
-        foreach ($ids as $projectId) {
-            $net = $this->present($this->netBuckets($payments[$projectId] ?? [], $expenses[$projectId] ?? []));
+        foreach ($bucketsByProject as $projectId => $buckets) {
+            if (! isset($projects[$projectId])) {
+                continue;
+            }
+            // Build the net using the original currency IDs, not zero-based array indexes.
+            $netByCurrency = [];
+            foreach ($buckets as $currencyId => $bucket) {
+                $netByCurrency[$currencyId] = bcsub($bucket['income'], $bucket['expenses'], 6);
+            }
+            $net = $this->present($netByCurrency);
             $rows[] = [
                 'id' => $projectId,
                 'name' => $projects[$projectId]->name ?? '—',
                 'type' => $projects[$projectId]->custom_value1 ?? '—',
                 'profit' => $net['amount'],
-                'profitLabel' => $net['label'],
+                'profitLabel' => $net['label'] ?? ($net['code'] ? $net['amount'].' '.$net['code'] : null),
                 'profitNegative' => $net['negative'],
             ];
         }
 
         return $rows;
-    }
-
-    /**
-     * @return array<int, array<int, string>>
-     */
-    private function groupedByProject(string $table, int $companyId, string $dateMode, string $start, string $end): array
-    {
-        $query = DB::table($table)
-            ->where('company_id', $companyId)
-            ->where('is_deleted', 0)
-            ->whereNull('deleted_at')
-            ->whereNotNull('project_id')
-            ->where('project_id', '!=', 0);
-        $this->whereRecognizedPayments($query, $table);
-        $this->whereDate($query, $table, $dateMode, $start, $end);
-
-        $sum = $table === 'payments' ? 'SUM(amount - refunded)' : 'SUM(amount)';
-        $grouped = [];
-        foreach ($query->select('project_id', 'currency_id', DB::raw($sum.' as total'))->groupBy('project_id', 'currency_id')->get() as $row) {
-            $grouped[(int) $row->project_id][(int) ($row->currency_id ?? 0)] = $this->normalize((string) $row->total);
-        }
-
-        return $grouped;
     }
 
     private function countBetween(string $table, int $companyId, string $column, string $start, string $end): int
