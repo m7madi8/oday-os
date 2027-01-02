@@ -1,0 +1,67 @@
+name: Publish verified Windows 1.2.1
+
+on:
+  push:
+    branches: ['build/windows-1.2.1']
+    paths: ['.github/workflows/windows-1.2.1-publish.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: oday-windows-1-2-1-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SOURCE_SHA: f83d6a20e72c1efab22fc028e81027c5afe2332e
+      RELEASE_TAG: desktop-v1.2.1
+      CANDIDATE_RUN: '53324545957'
+      INSTALLER_SHA256: bf963f1db62cf1ce28c7c86fcd0cf8740c940966114e39248f84308681da23e5
+    steps:
+      - name: Require successful exact candidate build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha | jq -e '.conclusion=="success" and .headSha=="6b886d0ecaf2bd5b4daf351415d59b34317abe4b"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: oday-windows-1.2.1-verified
+          path: verified
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 53324545957
+      - name: Verify exact installer and publish the Windows-only assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verified
+          echo "$INSTALLER_SHA256  ODAY-OS-Setup.exe" | sha256sum -c -
+          tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
+          test "$(stat -c %s ODAY-OS-Setup.exe)" = 85996183
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, base64, re
+          exe = Path('ODAY-OS-Setup.exe')
+          metadata = Path('latest.yml').read_text()
+          assert exe.read_bytes()[:2] == b'MZ'
+          assert Path('ODAY-OS-Setup.exe.blockmap').stat().st_size > 100
+          assert re.search(r"(?m)^version:\s*['\"]?1\.2\.1['\"]?\s*$", metadata)
+          digest = base64.b64encode(hashlib.sha512(exe.read_bytes()).digest()).decode()
+          assert re.search(r"(?m)^sha512:\s*['\"]?" + re.escape(digest) + r"['\"]?\s*$", metadata)
+          PY
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing overwrite.' >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft --title 'ODAY OS Windows 1.2.1' --notes 'Windows-only update: verified local backup folder, integrity and safe retention; Windows CI 188 tests passed, including five local file safety tests. Unsigned installer, as before. Android 1.2.0 remains unchanged. Source f83d6a20.' ODAY-OS-Setup.exe ODAY-OS-Setup.exe.blockmap latest.yml SHA256SUMS.txt
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,tagName > release.json
+          jq -e --arg tag "$RELEASE_TAG" '.isDraft == true and .tagName == $tag and ([.assets[].name] | sort) == (["ODAY-OS-Setup.exe","ODAY-OS-Setup.exe.blockmap","SHA256SUMS.txt","latest.yml"] | sort)' release.json
+          jq -e '.assets[] | select(.name=="ODAY-OS-Setup.exe") | .size == 85996183' release.json
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url,assets
