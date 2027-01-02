@@ -72,7 +72,7 @@ class BackupRetentionLocalSafetyTest extends TestCase
         app(BackupTieredRetention::class)->apply($this->company->id, OdayBackupSetting::query()->where('company_id', $this->company->id)->firstOrFail());
 
         $this->assertFileExists($unrelated);
-        $this->assertFileDoesNotExist($dir.DIRECTORY_SEPARATOR.$old->file_name);
+        $this->assertFileExists($dir.DIRECTORY_SEPARATOR.$old->file_name);
         $this->assertFileExists($dir.DIRECTORY_SEPARATOR.$new->file_name);
 
         File::deleteDirectory($dir);

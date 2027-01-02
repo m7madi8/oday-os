@@ -52,7 +52,7 @@ class OdayDashboardCompanyIsolationTest extends TestCase
         $this->withHeaders($headers)
             ->putJson('/api/oday/mobile/items/quick-notes', [
                 'value' => '["A2"]',
-                'updated_at' => $ts + 2,
+                'expected_updated_at' => $ts,
             ])
             ->assertOk()
             ->assertJsonPath('value', '["A2"]');
@@ -76,10 +76,17 @@ class OdayDashboardCompanyIsolationTest extends TestCase
         $this->withHeaders($headers)
             ->putJson('/api/oday/mobile/items/dashboard-settings', [
                 'value' => '{"x":0}',
-                'updated_at' => 50,
+                'expected_updated_at' => 50,
             ])
             ->assertStatus(409)
             ->assertJsonPath('message', 'conflict')
             ->assertJsonPath('server_updated_at', 100);
+
+        $this->withHeaders($headers)
+            ->putJson('/api/oday/mobile/items/dashboard-settings', [
+                'value' => '{"x":0}',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'expected_updated_at_required');
     }
 }
